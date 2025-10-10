@@ -1,7 +1,0 @@
-README.md
-pyproject.toml
-painbot_ai_core.egg-info/PKG-INFO
-painbot_ai_core.egg-info/SOURCES.txt
-painbot_ai_core.egg-info/dependency_links.txt
-painbot_ai_core.egg-info/requires.txt
-painbot_ai_core.egg-info/top_level.txt
