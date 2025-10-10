@@ -98,28 +98,44 @@ def message(body: ChatMessage):
                 parts.append(f"- Instruction B: {selected_card.get('instrucao_b','')}\n- Guide Question B: {selected_card.get('pergunta_guia_b','')}")
                 parts.append(f"- SMART Goals: {selected_card.get('metas_smart','')}")
         
-        # RAG content
-        if used_enhanced_rag and reply:
-            parts.append(reply)
-        elif sources:
-            parts.append('**Relevant Information (cited sources)**')
-            for c in sources[:3]:  # Limit to top 3 sources
-                src = f"{c.get('title','')} — page {c.get('page_no','?')}"
-                content_preview = c.get('content', '')[:420]
-                score = c.get('score', 0)
-                parts.append(f"> {content_preview}... \nSource: {src} (relevance {score:.3f})")
-        else:
-            # Provide basic pain management guidance when no RAG sources available
-            pain_keywords = ['pain', 'hurt', 'ache', 'chronic', 'acute', 'severe']
-            if any(keyword in body.text.lower() for keyword in pain_keywords):
-                parts.append('**General Pain Management Guidance:**\n\n'
-                           'For chronic pain management, consider these approaches:\n'
-                           '• **Physical therapy** and gentle exercise\n'
-                           '• **Stress management** techniques like meditation\n'
-                           '• **Sleep hygiene** for better rest\n'
-                           '• **Heat/cold therapy** for symptom relief\n'
-                           '• **Regular medical follow-up** with your healthcare provider\n\n'
-                           'Please consult with a healthcare professional for personalized treatment options.')
+        # Try to get Gemini response even without RAG context
+        gemini_response = None
+        try:
+            from app.llm.generator import generate_answer
+            # Create a simple prompt for Gemini
+            simple_prompt = f"""You are a helpful assistant for chronic pain patients. The user said: "{body.text}"
+
+Please provide a helpful, empathetic response about chronic pain management. Be supportive and suggest practical approaches. Keep it conversational and not too clinical."""
+            
+            gemini_response = generate_answer(simple_prompt, [])
+            if gemini_response and not gemini_response.startswith("I can help with chronic pain information. Configure"):
+                parts.append(gemini_response)
+        except Exception as e:
+            print(f"Gemini generation error: {e}")
+        
+        # RAG content (if available and Gemini didn't work)
+        if not gemini_response or gemini_response.startswith("I can help with chronic pain information. Configure"):
+            if used_enhanced_rag and reply:
+                parts.append(reply)
+            elif sources:
+                parts.append('**Relevant Information (cited sources)**')
+                for c in sources[:3]:  # Limit to top 3 sources
+                    src = f"{c.get('title','')} — page {c.get('page_no','?')}"
+                    content_preview = c.get('content', '')[:420]
+                    score = c.get('score', 0)
+                    parts.append(f"> {content_preview}... \nSource: {src} (relevance {score:.3f})")
+            else:
+                # Provide basic pain management guidance when no RAG sources available
+                pain_keywords = ['pain', 'hurt', 'ache', 'chronic', 'acute', 'severe']
+                if any(keyword in body.text.lower() for keyword in pain_keywords):
+                    parts.append('**General Pain Management Guidance:**\n\n'
+                               'For chronic pain management, consider these approaches:\n'
+                               '• **Physical therapy** and gentle exercise\n'
+                               '• **Stress management** techniques like meditation\n'
+                               '• **Sleep hygiene** for better rest\n'
+                               '• **Heat/cold therapy** for symptom relief\n'
+                               '• **Regular medical follow-up** with your healthcare provider\n\n'
+                               'Please consult with a healthcare professional for personalized treatment options.')
         
         # Default response if no content
         if not parts:

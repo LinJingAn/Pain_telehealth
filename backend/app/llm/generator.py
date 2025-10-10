@@ -19,11 +19,17 @@ def generate_answer(prompt: str, context: List[Dict]) -> str:
         return "I can help with chronic pain information. Configure the Google Gemini API for more detailed responses." + DISCLAIMER
     
     headers = {"Content-Type": "application/json"}
-    context_text = "\n\n".join([
-        f"[Source: {c.get('title','?')} page {c.get('page_no','?')}]\n{c.get('content','')}" 
-        for c in context
-    ])
-    user_text = f"{prompt}\n\nContext:\n{context_text}"
+    
+    # Build context if available, otherwise use just the prompt
+    if context:
+        context_text = "\n\n".join([
+            f"[Source: {c.get('title','?')} page {c.get('page_no','?')}]\n{c.get('content','')}" 
+            for c in context
+        ])
+        user_text = f"{prompt}\n\nContext:\n{context_text}"
+    else:
+        # Use Gemini even without context for better responses
+        user_text = prompt
     
     payload = {
         "contents": [{"role": "user", "parts": [{"text": user_text}]}],
@@ -41,5 +47,7 @@ def generate_answer(prompt: str, context: List[Dict]) -> str:
         
         return txt + DISCLAIMER
     except Exception as e:
+        # Log the error for debugging
+        print(f"Gemini API Error: {e}")
         # Fallback response on API error
         return f"Error generating response. I can help with general chronic pain information.{DISCLAIMER}"
