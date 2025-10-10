@@ -8,7 +8,7 @@ from app.chat.pipeline import compose_answer_with_rag
 from app.llm.pipeline import run_chat_rag
 from app.guardrails.filter import violates_negative_keywords, append_disclaimer
 
-router = APIRouter(prefix='/chat', tags=['chat'])
+router = APIRouter(tags=['chat'])
 
 class StartSession(BaseModel):
     patient_name: Optional[str] = None
@@ -62,12 +62,18 @@ def message(body: ChatMessage):
             # Merge enhanced RAG metadata with content analysis
             content_analysis.update(meta)
             used_enhanced_rag = True
-        except Exception:
+        except Exception as e:
             # Fallback to legacy RAG
-            rag = compose_answer_with_rag(query=body.text, k=4)
-            sources = rag.get('contexts', [])
-            reply = None
-            used_enhanced_rag = False
+            try:
+                rag = compose_answer_with_rag(query=body.text, k=4)
+                sources = rag.get('contexts', [])
+                reply = None
+                used_enhanced_rag = False
+            except Exception:
+                # If both RAG systems fail, provide basic response
+                sources = []
+                reply = None
+                used_enhanced_rag = False
         
         # Build response parts
         parts = []
@@ -102,14 +108,31 @@ def message(body: ChatMessage):
                 content_preview = c.get('content', '')[:420]
                 score = c.get('score', 0)
                 parts.append(f"> {content_preview}... \nSource: {src} (relevance {score:.3f})")
+        else:
+            # Provide basic pain management guidance when no RAG sources available
+            pain_keywords = ['pain', 'hurt', 'ache', 'chronic', 'acute', 'severe']
+            if any(keyword in body.text.lower() for keyword in pain_keywords):
+                parts.append('**General Pain Management Guidance:**\n\n'
+                           'For chronic pain management, consider these approaches:\n'
+                           '• **Physical therapy** and gentle exercise\n'
+                           '• **Stress management** techniques like meditation\n'
+                           '• **Sleep hygiene** for better rest\n'
+                           '• **Heat/cold therapy** for symptom relief\n'
+                           '• **Regular medical follow-up** with your healthcare provider\n\n'
+                           'Please consult with a healthcare professional for personalized treatment options.')
         
         # Default response if no content
         if not parts:
-            parts.append('I can help with chronic pain questions. Tell me about your symptoms and history.')
+            # Provide a more contextual response based on the user's message
+            if any(word in body.text.lower() for word in ['help', 'how', 'what', 'can you']):
+                parts.append('I can help with chronic pain questions. I can provide information about pain management, symptoms, and general guidance. What specific aspect of chronic pain would you like to know about?')
+            else:
+                # Try to respond to the user's specific question even without RAG
+                parts.append(f'Thank you for your question about "{body.text[:50]}...". I can provide general information about chronic pain management. Could you tell me more about your specific symptoms or concerns?')
         
-        # Gate status
-        if not gate_ok and not content_analysis.get('gate_ok'):
-            parts.append('\nℹ️ Profile still incomplete. Answer more questions for personalization.')
+        # Gate status - only show if no other meaningful content
+        if not gate_ok and not content_analysis.get('gate_ok') and len(parts) == 1:
+            parts.append('\nℹ️ For more personalized responses, please share more details about your pain intensity, duration, and how it affects your daily activities.')
         
         # Combine all parts
         answer = '\n\n'.join(parts)
