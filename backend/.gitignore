@@ -284,6 +284,11 @@ uploads/
 files/
 media/
 
+# Data files (keep folder structure, ignore content)
+data/clinical_pdfs/*.pdf
+data/treatment_cards/*.csv
+!data/**/README.md
+
 # Configuration overrides
 config.local.py
 settings.local.py

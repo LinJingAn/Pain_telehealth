@@ -3,8 +3,10 @@ from sqlalchemy import insert
 from sqlalchemy.orm import Session
 from typing import List
 import io
-from app.core.database import SessionLocal, treatment_cards, clinical_kb
-from app.utils.csv_loader import load_treatment_cards_csv
+import tempfile
+import os
+from app.core.database import SessionLocal, clinical_kb
+from app.utils.treatment_cards_loader import load_treatment_cards_from_csv
 from app.utils.pdf_loader import extract_pdf_pages
 from app.utils.chunker import chunk_text
 from app.llm.embeddings import LocalEmbedder
@@ -20,24 +22,30 @@ def get_db():
         db.close()
 
 @router.post('/ingest/treatment-cards')
-async def ingest_treatment_cards(file:UploadFile=File(...), db:Session=Depends(get_db)):
+async def ingest_treatment_cards(file:UploadFile=File(...)):
     if not file.filename.endswith('.csv'):
         raise HTTPException(400,'Please upload a CSV file.')
-    content=await file.read()
+    
+    # Save uploaded file temporarily
+    content = await file.read()
+    with tempfile.NamedTemporaryFile(mode='wb', suffix='.csv', delete=False) as tmp:
+        tmp.write(content)
+        tmp_path = tmp.name
+    
     try:
-        rows=load_treatment_cards_csv(io.BytesIO(content))
+        # Use direct file loading
+        count = load_treatment_cards_from_csv(tmp_path)
+        return {'status':'success','inserted':count}
     except Exception as e:
-        raise HTTPException(400,f'CSV parse error: {e}')
-    inserted=0
-    with db.begin():
-        for r in rows:
-            db.execute(insert(treatment_cards).values(**r))
-            inserted+=1
-    return {'status':'success','inserted':inserted}
+        raise HTTPException(400, f'CSV parse error: {e}')
+    finally:
+        # Clean up temp file
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
 
 @router.post('/ingest/clinical')
 async def ingest_clinical(files:List[UploadFile]=File(...), db:Session=Depends(get_db)):
-    embedder=LocalEmbedder(dim=settings.VECTOR_DIM)
+    embedder=LocalEmbedder(dim=settings.vector_dim)
     total_chunks=0
     with db.begin():
         for f in files:
@@ -46,7 +54,7 @@ async def ingest_clinical(files:List[UploadFile]=File(...), db:Session=Depends(g
             data=await f.read()
             pages=extract_pdf_pages(io.BytesIO(data))
             for page_no, text in pages:
-                chunks=chunk_text(text, chunk_size=settings.CHUNK_SIZE, overlap=settings.CHUNK_OVERLAP)
+                chunks=chunk_text(text, chunk_size=settings.chunk_size, overlap=settings.chunk_overlap)
                 for idx,ch in enumerate(chunks):
                     vec=embedder.embed(ch)
                     db.execute(insert(clinical_kb).values(

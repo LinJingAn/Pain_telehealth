@@ -9,7 +9,7 @@ def violates_negative_keywords(text:str)->Tuple[bool,str]:
     return False, ''
 
 def append_disclaimer(text:str)->str:
-    disc=settings.DISCLAIMER.strip()
+    disc=settings.disclaimer.strip()
     if not disc:
         return text
     if disc.lower() in text.lower():
