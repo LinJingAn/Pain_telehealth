@@ -1,4 +1,4 @@
-export const AIP_BASE = process.env.NEXT_PUBLIC_AIP_BASE || 'http://localhost:8000';
+export const AIP_BASE = process.env.NEXT_PUBLIC_AIP_BASE || 'http://82.197.92.230:8000';
 
 export async function startSession(patientName = 'User') {
     const res = await fetch(`${AIP_BASE}/chat/start_session`, {
