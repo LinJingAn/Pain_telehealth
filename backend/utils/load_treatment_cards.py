@@ -15,7 +15,8 @@ from app.utils.treatment_cards_loader import load_treatment_cards_from_csv
 
 def main():
     # Determine which CSV file to use
-    data_dir = os.path.join(backend_dir, "data", "treatment_cards")
+    utils_dir = os.path.dirname(os.path.abspath(__file__))
+    data_dir = os.path.join(utils_dir, "data", "treatment_cards")
     csv_files = [
         "cartoes_tratamento_mestra.csv",  # English version
         "cartoes_tratamento_mestra_pt.csv"  # Portuguese version

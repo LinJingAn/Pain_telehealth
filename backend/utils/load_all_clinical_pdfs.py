@@ -199,7 +199,8 @@ def load_all_pdfs(directory: str, use_gemini: bool = True, clear_existing: bool 
 
 def main():
     # Default to data/clinical_pdfs if no argument provided
-    default_dir = os.path.join(backend_dir, "data", "clinical_pdfs")
+    utils_dir = os.path.dirname(os.path.abspath(__file__))
+    default_dir = os.path.join(utils_dir, "data", "clinical_pdfs")
     
     if len(sys.argv) < 2:
         # Check if default directory has PDFs
