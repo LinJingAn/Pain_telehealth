@@ -8,16 +8,16 @@ import sys
 import os
 import glob
 
-# Add the backend directory to the path
-backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, backend_dir)
-
 from app.utils.pdf_loader import extract_pdf_pages
 from app.utils.chunker import chunk_text
 from app.llm.embeddings import LocalEmbedder, embed_texts
 from app.core.database import SessionLocal, clinical_kb
 from app.core.config import settings
 from sqlalchemy import insert, delete
+
+# Add the backend directory to the path
+backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, backend_dir)
 
 def load_clinical_pdf(pdf_path: str, embedder=None, use_gemini: bool = True) -> dict:
     """
@@ -61,7 +61,7 @@ def load_clinical_pdf(pdf_path: str, embedder=None, use_gemini: bool = True) -> 
             try:
                 texts = [chunk['content'] for chunk in all_chunks]
                 embeddings = embed_texts(texts)
-            except Exception as e:
+            except Exception:
                 # Fallback to local
                 if not embedder:
                     embedder = LocalEmbedder(dim=settings.vector_dim)
@@ -126,7 +126,7 @@ def load_all_pdfs(directory: str, use_gemini: bool = True, clear_existing: bool 
         print(f"ERROR No PDF files found in: {directory}")
         return
     
-    print(f"Hospital Clinical Knowledge Base Batch Loader")
+    print("Hospital Clinical Knowledge Base Batch Loader")
     print("=" * 70)
     print(f"Folder Directory: {directory}")
     print(f"File Found {len(pdf_files)} PDF files")
@@ -205,7 +205,7 @@ def main():
     if len(sys.argv) < 2:
         # Check if default directory has PDFs
         if os.path.exists(default_dir) and glob.glob(os.path.join(default_dir, '*.pdf')):
-            print(f"Folder No path specified, using default: data/clinical_pdfs/")
+            print("Folder No path specified, using default: data/clinical_pdfs/")
             path = default_dir
         else:
             print("Usage: python load_all_clinical_pdfs.py <directory_or_pdf_file>")

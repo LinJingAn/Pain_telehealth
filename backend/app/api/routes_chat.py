@@ -62,7 +62,7 @@ def message(body: ChatMessage):
             # Merge enhanced RAG metadata with content analysis
             content_analysis.update(meta)
             used_enhanced_rag = True
-        except Exception as e:
+        except Exception:
             # Fallback to legacy RAG
             try:
                 rag = compose_answer_with_rag(query=body.text, k=4)
@@ -110,8 +110,8 @@ Please provide a helpful, empathetic response about chronic pain management. Be 
             gemini_response = generate_answer(simple_prompt, [])
             if gemini_response and not gemini_response.startswith("I can help with chronic pain information. Configure"):
                 parts.append(gemini_response)
-        except Exception as e:
-            print(f"Gemini generation error: {e}")
+        except Exception:
+            print("Gemini generation error:")
         
         # RAG content (if available and Gemini didn't work)
         if not gemini_response or gemini_response.startswith("I can help with chronic pain information. Configure"):

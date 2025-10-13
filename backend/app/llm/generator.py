@@ -49,4 +49,4 @@ def generate_answer(prompt: str, context: List[Dict]) -> str:
         # Log the error for debugging
         print(f"Gemini API Error: {e}")
         # Fallback response on API error
-        return f"Error generating response. I can help with general chronic pain information."
+        return "Error generating response. I can help with general chronic pain information."
