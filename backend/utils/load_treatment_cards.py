@@ -8,13 +8,14 @@ import sys
 import os
 
 # Add the backend directory to the path
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, backend_dir)
 
 from app.utils.treatment_cards_loader import load_treatment_cards_from_csv
 
 def main():
     # Determine which CSV file to use
-    data_dir = os.path.join(os.path.dirname(__file__), "data", "treatment_cards")
+    data_dir = os.path.join(backend_dir, "data", "treatment_cards")
     csv_files = [
         "cartoes_tratamento_mestra.csv",  # English version
         "cartoes_tratamento_mestra_pt.csv"  # Portuguese version

@@ -9,7 +9,8 @@ import os
 import glob
 
 # Add the backend directory to the path
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, backend_dir)
 
 from app.utils.pdf_loader import extract_pdf_pages
 from app.utils.chunker import chunk_text
@@ -198,7 +199,7 @@ def load_all_pdfs(directory: str, use_gemini: bool = True, clear_existing: bool 
 
 def main():
     # Default to data/clinical_pdfs if no argument provided
-    default_dir = os.path.join(os.path.dirname(__file__), "data", "clinical_pdfs")
+    default_dir = os.path.join(backend_dir, "data", "clinical_pdfs")
     
     if len(sys.argv) < 2:
         # Check if default directory has PDFs
