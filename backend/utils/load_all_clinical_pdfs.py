@@ -8,16 +8,16 @@ import sys
 import os
 import glob
 
-from app.utils.pdf_loader import extract_pdf_pages
-from app.utils.chunker import chunk_text
-from app.llm.embeddings import LocalEmbedder, embed_texts
-from app.core.database import SessionLocal, clinical_kb
-from app.core.config import settings
-from sqlalchemy import insert, delete
-
-# Add the backend directory to the path
+# Add the backend directory to the path (must be before app imports)
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, backend_dir)
+
+from app.utils.pdf_loader import extract_pdf_pages  # noqa: E402
+from app.utils.chunker import chunk_text  # noqa: E402
+from app.llm.embeddings import LocalEmbedder, embed_texts  # noqa: E402
+from app.core.database import SessionLocal, clinical_kb  # noqa: E402
+from app.core.config import settings  # noqa: E402
+from sqlalchemy import insert, delete  # noqa: E402
 
 def load_clinical_pdf(pdf_path: str, embedder=None, use_gemini: bool = True) -> dict:
     """

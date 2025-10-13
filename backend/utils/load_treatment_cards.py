@@ -7,11 +7,11 @@ Usage: python load_treatment_cards.py
 import sys
 import os
 
-from app.utils.treatment_cards_loader import load_treatment_cards_from_csv
-
 # Add the backend directory to the path
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, backend_dir)
+
+from app.utils.treatment_cards_loader import load_treatment_cards_from_csv # noqa: E402
 
 def main():
     # Determine which CSV file to use
