@@ -12,7 +12,6 @@ from app.api.routes_reports import router as reports_router
 
 app = FastAPI(title=settings.app_name)
 
-# Enhanced CORS configuration
 origins = [o.strip() for o in settings.cors_allowed_origins.split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -24,11 +23,9 @@ app.add_middleware(
 
 @app.on_event("startup")
 def startup():
-    # Ensure vector extension and database tables are created
     ensure_vector_extension(engine)
     metadata.create_all(bind=engine)
 
-# Include routers with enhanced organization
 app.include_router(health_router, prefix="", tags=["health"])
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(kb_router, prefix="/kb", tags=["knowledge-base"])
