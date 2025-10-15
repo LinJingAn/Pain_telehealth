@@ -251,7 +251,6 @@ temp/
 .tmp/
 
 # Reports and generated files
-reports/
 *.pdf
 *.csv
 *.xlsx
