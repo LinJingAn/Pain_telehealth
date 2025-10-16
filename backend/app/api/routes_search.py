@@ -20,4 +20,4 @@ def search(q:str=Query(...), k:int=5):
     """)
     with engine.begin() as conn:
         rows=conn.execute(sql, {'k':k}).mappings().all()
-    return {'query':q,'k':k,'results':[dict(r) for r in rows]}
+    return {'consulta':q,'k':k,'resultados':[dict(r) for r in rows]}

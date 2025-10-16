@@ -13,4 +13,4 @@ class Login(BaseModel):
 def token(body:Login):
     if body.username==settings.AUTH_DEMO_USER and body.password==settings.AUTH_DEMO_PASS:
         return {'access_token':create_access_token(sub=body.username),'token_type':'bearer'}
-    raise HTTPException(401,'Invalid credentials')
+    raise HTTPException(401,'Credenciais inválidas')

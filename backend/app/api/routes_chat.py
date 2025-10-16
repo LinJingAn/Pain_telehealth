@@ -29,20 +29,20 @@ def is_first_user_message(db, session_id: int) -> bool:
 
 def get_simple_welcome_message() -> str:
     """Return a simple, friendly welcome message"""
-    return ("Hello! I'm here to help with chronic pain questions and provide general guidance. "
-            "What would you like to know about?")
+    return ("Olá! Estou aqui para ajudar com questões sobre dor crônica e fornecer orientações gerais. "
+            "Sobre o que você gostaria de saber?")
 
 def get_simple_response(user_text: str, sources: list = None) -> str:
     """Generate a simple, conversational response without technical details"""
     # Try to get Gemini response first
     try:
         from app.llm.generator import generate_answer
-        prompt = f"""You are a helpful assistant for chronic pain patients. The user said: "{user_text}"
+        prompt = f"""Você é um assistente útil para pacientes com dor crônica. O usuário disse: "{user_text}"
 
-Please provide a helpful, empathetic response about chronic pain management. Be supportive and suggest practical approaches. Keep it conversational, brief, and friendly. Avoid technical jargon."""
+Por favor, forneça uma resposta útil e empática sobre o manejo da dor crônica. Seja solidário e sugira abordagens práticas. Mantenha a conversa breve e amigável. Evite jargão técnico. Responda sempre em português."""
         
         response = generate_answer(prompt, sources[:2] if sources else [])
-        if response and not response.startswith("I can help with chronic pain information. Configure"):
+        if response and not response.startswith("Posso ajudar com informações"):
             return response
     except Exception:
         pass
@@ -52,17 +52,18 @@ Please provide a helpful, empathetic response about chronic pain management. Be 
         # Use top source content but make it conversational
         top_source = sources[0]
         content = top_source.get('content', '')[:300]
-        return f"Based on the information I have: {content}... Would you like me to explain more about any specific aspect?"
+        return f"Com base nas informações que tenho: {content}... Gostaria que eu explicasse mais sobre algum aspecto específico?"
     
     # Basic helpful response
-    pain_keywords = ['pain', 'hurt', 'ache', 'chronic', 'sleep', 'exercise', 'medication']
+    pain_keywords = ['dor', 'doendo', 'dói', 'crônica', 'sono', 'exercício', 'medicação', 
+                      'pain', 'hurt', 'ache', 'chronic', 'sleep', 'exercise', 'medication']
     if any(keyword in user_text.lower() for keyword in pain_keywords):
-        return ("I understand you're dealing with pain-related concerns. There are several approaches that can help "
-                "with chronic pain management, including gentle exercise, stress management, and working with healthcare "
-                "providers. What specific aspect would you like to discuss?")
+        return ("Entendo que você está lidando com preocupações relacionadas à dor. Existem várias abordagens que podem ajudar "
+                "no manejo da dor crônica, incluindo exercícios leves, gerenciamento de estresse e trabalho com profissionais "
+                "de saúde. Qual aspecto específico você gostaria de discutir?")
     
-    return ("Thank you for your question. I can help with chronic pain information and general guidance. "
-            "Could you tell me more about what you'd like to know?")
+    return ("Obrigado pela sua pergunta. Posso ajudar com informações sobre dor crônica e orientações gerais. "
+            "Poderia me dizer mais sobre o que você gostaria de saber?")
 
 # Enhanced start session endpoint
 @router.post('/start_session')
@@ -70,10 +71,10 @@ def start_session(body: StartSession):
     with SessionLocal.begin() as db:
         sid = db.execute(
             insert(chat_sessions)
-            .values(patient_name=body.patient_name or "Guest")
+            .values(patient_name=body.patient_name or "Visitante")
             .returning(chat_sessions.c.id)
         ).scalar_one()
-    return {'session_id': sid, 'message': 'Session started successfully'}
+    return {'session_id': sid, 'message': 'Sessão iniciada com sucesso'}
 
 # Simplified message endpoint - much cleaner and less verbose
 @router.post('/message')
@@ -84,7 +85,7 @@ def message(body: ChatMessage):
             select(chat_sessions.c.id).where(chat_sessions.c.id == body.session_id)
         ).scalar()
         if not exists:
-            raise HTTPException(status_code=404, detail="Session not found")
+            raise HTTPException(status_code=404, detail="Sessão não encontrada")
         
         # Check if this is the first message
         first_message = is_first_user_message(db, body.session_id)
@@ -106,7 +107,7 @@ def message(body: ChatMessage):
             
             # Critical warning for red flags
             if reds.get('has_red_flags') or content_analysis.get('red_flags', {}).get('has_red_flags'):
-                answer = "I notice some concerning symptoms in your message. Please seek immediate medical evaluation for proper assessment and care."
+                answer = "Percebi alguns sintomas preocupantes em sua mensagem. Por favor, procure avaliação médica imediata para uma avaliação e cuidado adequados."
             else:
                 # Try to get RAG sources for context
                 sources = []
@@ -131,7 +132,7 @@ def message(body: ChatMessage):
         # Basic content filter (keep safety)
         bad, kw = violates_negative_keywords(answer)
         if bad:
-            answer = "I need to be careful with certain topics. Let me help you with general chronic pain information instead. What specific aspect would you like to discuss?"
+            answer = "Preciso ter cuidado com certos tópicos. Deixe-me ajudá-lo com informações gerais sobre dor crônica. Qual aspecto específico você gostaria de discutir?"
         
         # Save assistant response
         db.execute(

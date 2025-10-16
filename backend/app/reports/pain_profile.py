@@ -1,13 +1,13 @@
 def render_profile(data: dict) -> str:
     """Render pain profile as HTML"""
-    patient_name = data.get('patient_name', 'Patient')
+    patient_name = data.get('patient_name', 'Paciente')
     mvi_score = data.get('mvi_score', 0)
     red_flags = data.get('red_flags', {})
     
     html = f"""
     <html>
     <head>
-        <title>Pain Profile - {patient_name}</title>
+        <title>Perfil de Dor - {patient_name}</title>
         <style>
             body {{ font-family: Arial, sans-serif; margin: 20px; }}
             .header {{ background-color: #f0f8ff; padding: 15px; border-radius: 5px; }}
@@ -18,24 +18,24 @@ def render_profile(data: dict) -> str:
     </head>
     <body>
         <div class="header">
-            <h1>Pain Profile</h1>
-            <p><strong>Patient:</strong> {patient_name}</p>
+            <h1>Perfil de Dor</h1>
+            <p><strong>Paciente:</strong> {patient_name}</p>
         </div>
         
         <div class="section">
-            <h3>MVI Score</h3>
-            <p class="score">Score: {mvi_score}/10</p>
+            <h3>Pontuação MVI</h3>
+            <p class="score">Pontuação: {mvi_score}/10</p>
         </div>
         
         <div class="section {'warning' if red_flags.get('has_red_flags') else ''}">
-            <h3>Alert Signs</h3>
-            {'<p><strong>⚠️ Alert signs detected!</strong></p>' if red_flags.get('has_red_flags') else '<p>No alert signs identified.</p>'}
+            <h3>Sinais de Alerta</h3>
+            {'<p><strong>⚠️ Sinais de alerta detectados!</strong></p>' if red_flags.get('has_red_flags') else '<p>Nenhum sinal de alerta identificado.</p>'}
             {f"<ul>{''.join([f'<li>{flag}</li>' for flag in red_flags.get('matches', [])])}</ul>" if red_flags.get('matches') else ''}
         </div>
         
         <div class="section">
-            <h3>Recommendations</h3>
-            <p>This profile was generated automatically. Always consult a healthcare professional for complete evaluation.</p>
+            <h3>Recomendações</h3>
+            <p>Este perfil foi gerado automaticamente. Sempre consulte um profissional de saúde para avaliação completa.</p>
         </div>
     </body>
     </html>

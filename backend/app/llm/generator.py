@@ -4,7 +4,7 @@ from app.core.config import settings
 
 GEN_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent?key={settings.google_api_key}"
 
-DENY_LIST = ["miracle", "guaranteed cure", "surgery without evaluation", "opioid without prescription"]
+DENY_LIST = ["milagre", "cura garantida", "cirurgia sem avaliação", "opioide sem receita", "miracle", "guaranteed cure", "surgery without evaluation", "opioid without prescription"]
 
 def violates_guardrails(text: str) -> bool:
     """Check if text violates content guardrails"""
@@ -15,7 +15,7 @@ def generate_answer(prompt: str, context: List[Dict]) -> str:
     """Generate answer using Google Gemini API with context"""
     if not settings.google_api_key:
         # Fallback response when no API key is available
-        return "I can help with chronic pain information. Configure the Google Gemini API for more detailed responses."
+        return "Posso ajudar com informações sobre dor crônica. Configure a API do Google Gemini para respostas mais detalhadas."
     
     headers = {"Content-Type": "application/json"}
     
@@ -42,11 +42,11 @@ def generate_answer(prompt: str, context: List[Dict]) -> str:
         txt = data["candidates"][0]["content"]["parts"][0]["text"]
         
         if violates_guardrails(txt):
-            txt = "Sorry, I cannot provide specific clinical guidance. I can help with general information."
+            txt = "Desculpe, não posso fornecer orientações clínicas específicas. Posso ajudar com informações gerais."
         
         return txt
     except Exception as e:
         # Log the error for debugging
         print(f"Gemini API Error: {e}")
         # Fallback response on API error
-        return "Error generating response. I can help with general chronic pain information."
+        return "Erro ao gerar resposta. Posso ajudar com informações gerais sobre dor crônica."

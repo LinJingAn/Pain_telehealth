@@ -24,7 +24,7 @@ def get_db():
 @router.post('/ingest/treatment-cards')
 async def ingest_treatment_cards(file:UploadFile=File(...)):
     if not file.filename.endswith('.csv'):
-        raise HTTPException(400,'Please upload a CSV file.')
+        raise HTTPException(400,'Por favor, envie um arquivo CSV.')
     
     # Save uploaded file temporarily
     content = await file.read()
@@ -35,9 +35,9 @@ async def ingest_treatment_cards(file:UploadFile=File(...)):
     try:
         # Use direct file loading
         count = load_treatment_cards_from_csv(tmp_path)
-        return {'status':'success','inserted':count}
+        return {'status':'sucesso','inseridos':count}
     except Exception as e:
-        raise HTTPException(400, f'CSV parse error: {e}')
+        raise HTTPException(400, f'Erro ao analisar CSV: {e}')
     finally:
         # Clean up temp file
         if os.path.exists(tmp_path):
@@ -50,7 +50,7 @@ async def ingest_clinical(files:List[UploadFile]=File(...), db:Session=Depends(g
     with db.begin():
         for f in files:
             if not f.filename.lower().endswith('.pdf'):
-                raise HTTPException(400,f'Only PDF supported for now. File: {f.filename}')
+                raise HTTPException(400,f'Apenas PDF suportado no momento. Arquivo: {f.filename}')
             data=await f.read()
             pages=extract_pdf_pages(io.BytesIO(data))
             for page_no, text in pages:
@@ -67,4 +67,4 @@ async def ingest_clinical(files:List[UploadFile]=File(...), db:Session=Depends(g
                         meta={'source':f.filename,'page_no':page_no}
                     ))
                     total_chunks+=1
-    return {'status':'success','chunks_inserted':total_chunks}
+    return {'status':'sucesso','chunks_inseridos':total_chunks}

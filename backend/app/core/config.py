@@ -40,7 +40,7 @@ class Settings(BaseSettings):
 
     # Content filtering
     negative_keywords: str = Field(default="", alias="NEGATIVE_KEYWORDS")
-    disclaimer: str = Field(default="The information above is educational and does not replace medical evaluation.", alias="DISCLAIMER")
+    disclaimer: str = Field(default="As informações acima são educativas e não substituem a avaliação médica.", alias="DISCLAIMER")
 
     @property
     def negative_keywords_list(self):
