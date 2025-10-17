@@ -29,6 +29,6 @@ def startup():
 app.include_router(health_router, prefix="", tags=["health"])
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(kb_router, prefix="/kb", tags=["knowledge-base"])
-app.include_router(search_router, prefix="/search", tags=["search"])
+app.include_router(search_router, prefix="", tags=["search"])
 app.include_router(chat_router, prefix="/chat", tags=["chat"])
 app.include_router(reports_router, prefix="/reports", tags=["reports"])

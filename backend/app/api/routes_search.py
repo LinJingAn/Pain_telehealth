@@ -8,7 +8,7 @@ router=APIRouter(prefix='/kb',tags=['search'])
 @router.get('/search')
 def search(q:str=Query(...), k:int=5):
     from app.llm.embeddings import LocalEmbedder
-    embedder=LocalEmbedder(dim=settings.VECTOR_DIM)
+    embedder=LocalEmbedder(dim=settings.vector_dim)
     qvec=embedder.embed(q)
     placeholders=','.join([str(v) for v in qvec])
     sql=text(f"""
