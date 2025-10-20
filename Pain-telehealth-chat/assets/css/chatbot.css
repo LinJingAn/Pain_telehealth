@@ -1,64 +1,162 @@
+/* Plugin CSS Isolation - Prevent conflicts with theme/other plugins */
 :root {
   --ptc-theme: #0a6cff;
 }
 
-#ptc-fab {
-  position: fixed;
-  bottom: 18px;
-  right: 18px;
-  z-index: 9998;
-  display: flex;
-  flex-direction: column;
-  align-items: end;
-  gap: 12px;
-}
-.ptc-left #ptc-fab { left: 18px; right: auto; }
-
-#ptc-btn {
-  appearance: none;
-  border: none;
-  background: var(--ptc-theme);
-  color: #fff;
-  padding: 12px 16px;
-  border-radius: 999px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.25);
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 14px;
-}
-#ptc-btn:hover { filter: brightness(0.95); }
-
-#ptc-container {
-  position: fixed;
-  bottom: 20px;
-  right: 18px;
-  display: flex;
-  flex-direction: column;
-  align-items: end;
-  gap: 12px;
-  transition: all 0.3s ease;
-}
-
-.ptc-left #ptc-container { left: 18px; right: auto; }
-
+/* Reset and isolate plugin elements */
+#ptc-fab,
+#ptc-container,
+#ptc-btn,
 #ptc-iframe {
-  width: 400px;
-  height: 600px;
-  border: none;
-  border-radius: 14px;
-  box-shadow: 0 12px 36px rgba(0,0,0,.28);
-  background: #fff;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  transform-origin: bottom right;
+  all: initial;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+#ptc-fab *,
+#ptc-container *,
+#ptc-btn *,
+#ptc-iframe * {
+  box-sizing: border-box;
+}
+
+/* FAB Container */
+#ptc-fab {
+  position: fixed !important;
+  bottom: 18px !important;
+  right: 18px !important;
+  z-index: 999998 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 12px !important;
+  pointer-events: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.ptc-left #ptc-fab { 
+  left: 18px !important; 
+  right: auto !important; 
+  align-items: flex-start !important;
+}
+
+/* Main Container */
+#ptc-container {
+  position: fixed !important;
+  bottom: 20px !important;
+  right: 18px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 12px !important;
+  transition: all 0.3s ease !important;
+  z-index: 999997 !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#ptc-container > * {
+  pointer-events: auto !important;
+}
+
+.ptc-left #ptc-container { 
+  left: 18px !important; 
+  right: auto !important;
+  align-items: flex-start !important; 
+}
+
+/* Chat Button */
+#ptc-btn {
+  width: 60px !important;
+  height: 60px !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  background: #FF2D44 !important;
+  box-shadow: 0 4px 20px rgba(255, 45, 68, 0.47) !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  color: #fff !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  text-decoration: none !important;
+  outline: none !important;
+  position: relative !important;
+  z-index: 1 !important;
+}
+
+#ptc-btn:hover {
+  transform: scale(1.05) !important;
+  box-shadow: 0 6px 28px rgba(255, 45, 68, 0.6) !important;
+  filter: brightness(1.05) !important;
+}
+
+#ptc-btn:active {
+  transform: scale(0.95) !important;
+}
+
+#ptc-btn:focus {
+  outline: 2px solid rgba(255, 45, 68, 0.5) !important;
+  outline-offset: 2px !important;
+}
+
+/* Button Icon */
+#ptc-btn img.ptc-bot-icon {
+  width: 30px !important;
+  height: 30px !important;
+  object-fit: cover !important;
+  display: block !important;
+  transition: opacity 0.2s ease, transform 0.2s ease !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  pointer-events: none !important;
+}
+
+#ptc-btn img.ptc-bot-icon.switching {
+  opacity: 0 !important;
+  transform: scale(0.8) !important;
+}
+
+/* Iframe */
+#ptc-iframe {
+  width: 400px !important;
+  height: 600px !important;
+  border: none !important;
+  border-radius: 14px !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28) !important;
+  background: #fff !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  transform-origin: bottom right !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  position: relative !important;
+  pointer-events: auto !important;
+}
+
+.ptc-left #ptc-iframe {
+  transform-origin: bottom left !important;
 }
 
 #ptc-iframe[style*="display: none"] {
-  transform: scale(0.8);
-  opacity: 0;
+  transform: scale(0.8) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 #ptc-iframe[style*="display: block"] {
-  animation: ptc-open 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: ptc-open 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
+  pointer-events: auto !important;
 }
 
 @keyframes ptc-open {
@@ -72,43 +170,8 @@
   }
 }
 
-#ptc-btn {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  background: transparent;
-  background-color: #FF2D44;
-  box-shadow: 0 4px 20px #ff2d4577;
-  overflow: hidden;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-#ptc-btn:hover {
-  transform: scale(1.05);
-  box-shadow: 0 6px 28px rgba(10, 108, 255, 0.4);
-  filter: brightness(1.05);
-}
-
-#ptc-btn:active {
-  transform: scale(0.9);
-}
-
-#ptc-btn img.ptc-bot-icon {
-  object-fit: cover;
-  display: block;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-#ptc-btn img.ptc-bot-icon.switching {
-  opacity: 0;
-  transform: scale(0.8);
-}
-
-@media (max-width: 480px) {
+/* Mobile Responsive Styles - Isolated to prevent conflicts */
+@media only screen and (max-width: 480px) {
   #ptc-container {
     position: fixed !important;
     top: 0 !important;
@@ -117,33 +180,48 @@
     bottom: 0 !important;
     width: 100vw !important;
     height: 100vh !important;
-    align-items: flex-end;
-    justify-content: flex-end;
-    background: transparent;
-    z-index: 9999;
-    transition: background 0.3s ease, opacity 0.3s ease;
+    height: 100dvh !important; /* Dynamic viewport height for mobile browsers */
+    align-items: flex-end !important;
+    justify-content: flex-end !important;
+    background: transparent !important;
+    z-index: 999999 !important;
+    transition: background 0.3s ease !important;
     padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
   }
   
+  /* Backdrop when chat is open */
   #ptc-container:has(#ptc-iframe[style*="display: block"]) {
-    background: rgba(0, 0, 0, 0.5);
+    background: rgba(0, 0, 0, 0.5) !important;
+    pointer-events: auto !important;
   }
   
+  /* Hide button when chat is open on mobile */
   #ptc-container:has(#ptc-iframe[style*="display: block"]) #ptc-btn {
     display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
   }
   
+  /* Fullscreen iframe on mobile */
   #ptc-iframe {
-    width: 100% !important;
+    width: 100vw !important;
     height: 100vh !important;
-    max-width: 100% !important;
+    height: 100dvh !important;
+    max-width: 100vw !important;
     max-height: 100vh !important;
     border-radius: 0 !important;
-    transform-origin: center;
+    transform-origin: center bottom !important;
+    box-shadow: none !important;
   }
   
   #ptc-iframe[style*="display: block"] {
-    animation: ptc-open-mobile 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: ptc-open-mobile 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
+  }
+  
+  #ptc-iframe[style*="display: none"] {
+    animation: ptc-close-mobile 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
   }
   
   @keyframes ptc-open-mobile {
@@ -157,9 +235,52 @@
     }
   }
   
+  @keyframes ptc-close-mobile {
+    from {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    to {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+  }
+  
+  /* Mobile button positioning */
   #ptc-btn {
     position: static !important;
-    margin: 18px;
-    transition: opacity 0.3s ease, transform 0.3s ease;
+    margin: 18px !important;
+    width: 56px !important;
+    height: 56px !important;
+    transition: opacity 0.3s ease, transform 0.3s ease !important;
+  }
+  
+  #ptc-fab {
+    bottom: 12px !important;
+    right: 12px !important;
+    z-index: 999998 !important;
+  }
+  
+  .ptc-left #ptc-fab {
+    left: 12px !important;
+    right: auto !important;
+  }
+}
+
+/* Tablet landscape adjustments */
+@media only screen and (min-width: 481px) and (max-width: 768px) {
+  #ptc-iframe {
+    width: 380px !important;
+    height: 580px !important;
+  }
+}
+
+/* Prevent body scroll when chat is open on mobile */
+@media only screen and (max-width: 480px) {
+  body:has(#ptc-iframe[style*="display: block"]) {
+    overflow: hidden !important;
+    position: fixed !important;
+    width: 100% !important;
+    height: 100% !important;
   }
 }

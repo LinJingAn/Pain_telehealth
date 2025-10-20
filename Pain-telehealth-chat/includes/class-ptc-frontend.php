@@ -11,23 +11,55 @@ class PTC_Frontend {
     public function assets() {
         $opts = ptc_get_option();
 
-        wp_enqueue_style('ptc-chatbot-style', PTC_URL . 'assets/css/chatbot.css', [], PTC_VERSION);
-        wp_enqueue_script('ptc-chatbot', PTC_URL . 'assets/js/chatbot.js', [], PTC_VERSION, true);
+        // Enqueue styles with higher specificity to prevent theme conflicts
+        wp_enqueue_style(
+            'ptc-chatbot-style',
+            PTC_URL . 'assets/css/chatbot.css',
+            [],
+            PTC_VERSION,
+            'all'
+        );
+        
+        // Add inline CSS for additional isolation if needed
+        $inline_css = '
+        /* Additional CSS isolation for plugin */
+        #ptc-fab, #ptc-container, #ptc-btn, #ptc-iframe {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        /* Prevent theme interference */
+        #ptc-btn a, #ptc-btn button {
+            all: unset !important;
+        }
+        ';
+        wp_add_inline_style('ptc-chatbot-style', $inline_css);
+
+        // Enqueue script with proper dependencies
+        wp_enqueue_script(
+            'ptc-chatbot',
+            PTC_URL . 'assets/js/chatbot.js',
+            [],
+            PTC_VERSION,
+            [
+                'strategy' => 'defer',
+                'in_footer' => true
+            ]
+        );
 
         $config = [
             'mode'          => $opts['mode'],
-            'iframeSrc'     => $opts['iframe_src'],
-            'buttonText'    => $opts['button_text'],
+            'iframeSrc'     => esc_url_raw($opts['iframe_src']),
+            'buttonText'    => sanitize_text_field($opts['button_text']),
             'openOnLoad'    => (bool)$opts['open_on_load'],
-            'position'      => $opts['position'],
-            'themeColor'    => $opts['theme_color'],
+            'position'      => sanitize_text_field($opts['position']),
+            'themeColor'    => sanitize_hex_color($opts['theme_color']),
             'width'         => (int)$opts['width'],
             'height'        => (int)$opts['height'],
             'zIndex'        => (int)$opts['z_index'],
-            'language'      => $opts['language'],
+            'language'      => sanitize_text_field($opts['language']),
             'showMotivation'=> (bool)$opts['show_motivation'],
-            'apiBaseUrl'    => $opts['api_base_url'],
-            'siteName'      => $opts['site_name'],
+            'apiBaseUrl'    => !empty($opts['api_base_url']) ? esc_url_raw($opts['api_base_url']) : '',
+            'siteName'      => sanitize_text_field($opts['site_name']),
             'pluginUrl'     => PTC_URL,
             'botIconUrl'    => PTC_URL . 'assets/images/chat-img.svg',
             'closeIconUrl'  => PTC_URL . 'assets/images/cancel-img.svg',
