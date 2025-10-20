@@ -47,7 +47,6 @@ add_action('plugins_loaded', function () {
     new PTC_Frontend();
 });
 
-// Settings quick link in Plugins list
 add_filter('plugin_action_links_' . plugin_basename(__FILE__), function ($links) {
     $url = admin_url('options-general.php?page=ptc-settings');
     array_unshift($links, '<a href="' . esc_url($url) . '">' . esc_html__('Settings', 'ptc') . '</a>');
