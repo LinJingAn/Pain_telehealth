@@ -2,16 +2,20 @@
 /**
  * Plugin Name: Pain Telehealth Chatbot
  * Description: Embeds the AI chatbot UI on the site via floating widget or shortcode, with admin settings.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Jason
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * Text Domain: ptc
+ * 
+ * Changelog:
+ * 1.0.1 - Fixed CSS conflicts with themes/plugins, improved mobile responsiveness, enhanced click handling
+ * 1.0.0 - Initial release
  */
 
 if (!defined('ABSPATH')) exit;
 
-define('PTC_VERSION', '1.0.0');
+define('PTC_VERSION', '1.0.1');
 define('PTC_FILE', __FILE__);
 define('PTC_DIR', plugin_dir_path(__FILE__));
 define('PTC_URL', plugin_dir_url(__FILE__));
@@ -20,6 +24,7 @@ define('PTC_OPTION_KEY', 'ptc_options');
 require_once PTC_DIR . 'includes/helpers.php';
 require_once PTC_DIR . 'includes/class-ptc-admin.php';
 require_once PTC_DIR . 'includes/class-ptc-frontend.php';
+require_once PTC_DIR . 'includes/class-ptc-compatibility.php';
 
 register_activation_hook(__FILE__, function () {
     $defaults = [
@@ -45,6 +50,7 @@ register_activation_hook(__FILE__, function () {
 add_action('plugins_loaded', function () {
     new PTC_Admin();
     new PTC_Frontend();
+    new PTC_Compatibility();
 });
 
 add_filter('plugin_action_links_' . plugin_basename(__FILE__), function ($links) {
