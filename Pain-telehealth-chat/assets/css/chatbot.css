@@ -7,6 +7,10 @@
   bottom: 18px;
   right: 18px;
   z-index: 9998;
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: 12px;
 }
 .ptc-left #ptc-fab { left: 18px; right: auto; }
 
@@ -26,19 +30,46 @@
 
 #ptc-container {
   position: fixed;
-  bottom: 78px;
+  bottom: 20px;
   right: 18px;
-  box-shadow: 10px 12px 10px rgba(0, 255, 55, 0.76);
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: 12px;
+  transition: all 0.3s ease;
 }
+
 .ptc-left #ptc-container { left: 18px; right: auto; }
 
 #ptc-iframe {
   width: 400px;
-  height: 560px;
+  height: 600px;
   border: none;
   border-radius: 14px;
   box-shadow: 0 12px 36px rgba(0,0,0,.28);
   background: #fff;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-origin: bottom right;
+}
+
+#ptc-iframe[style*="display: none"] {
+  transform: scale(0.8);
+  opacity: 0;
+}
+
+#ptc-iframe[style*="display: block"] {
+  animation: ptc-open 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes ptc-open {
+  from {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 #ptc-btn {
@@ -49,18 +80,86 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  background: var(--ptc-theme);
+  background: transparent;
+  background-image: linear-gradient(92.06deg, rgb(94, 106, 184) 42.78%, rgb(43, 122, 191) 100%);
+  box-shadow: 0 4px 20px rgba(10, 108, 255, 0.3);
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-#ptc-btn .ptc-icon-robot {
-  display: inline-block;
-  width: 28px;
-  height: 28px;
-  background: url('data:image/svg+xml;utf8,<svg fill="white" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2a1 1 0 011 1v1.07A7.002 7.002 0 0118.93 11H20a1 1 0 110 2h-1.07A7.002 7.002 0 0113 18.93V20a1 1 0 11-2 0v-1.07A7.002 7.002 0 015.07 13H4a1 1 0 110-2h1.07A7.002 7.002 0 0111 4.07V3a1 1 0 011-1zm0 4a5 5 0 100 10A5 5 0 0012 6zm-2 4a1 1 0 110 2 1 1 0 010-2zm4 0a1 1 0 110 2 1 1 0 010-2z"/></svg>') no-repeat center;
-  background-size: contain;
+#ptc-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 28px rgba(10, 108, 255, 0.4);
+  filter: brightness(1.05);
+}
+
+#ptc-btn:active {
+  transform: scale(0.9);
+}
+
+#ptc-btn img.ptc-bot-icon {
+  object-fit: cover;
+  display: block;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+#ptc-btn img.ptc-bot-icon.switching {
+  opacity: 0;
+  transform: scale(0.8);
 }
 
 @media (max-width: 480px) {
-  #ptc-container { bottom: 70px; right: 10px; left: 10px; }
-  #ptc-iframe { width: 100vw; height: 70vh; border-radius: 12px; }
+  #ptc-container {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    align-items: flex-end;
+    justify-content: flex-end;
+    background: transparent;
+    z-index: 9999;
+    transition: background 0.3s ease, opacity 0.3s ease;
+    padding: 0 !important;
+  }
+  
+  #ptc-container:has(#ptc-iframe[style*="display: block"]) {
+    background: rgba(0, 0, 0, 0.5);
+  }
+  
+  #ptc-container:has(#ptc-iframe[style*="display: block"]) #ptc-btn {
+    display: none !important;
+  }
+  
+  #ptc-iframe {
+    width: 100% !important;
+    height: 100vh !important;
+    max-width: 100% !important;
+    max-height: 100vh !important;
+    border-radius: 0 !important;
+    transform-origin: center;
+  }
+  
+  #ptc-iframe[style*="display: block"] {
+    animation: ptc-open-mobile 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  
+  @keyframes ptc-open-mobile {
+    from {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  
+  #ptc-btn {
+    position: static !important;
+    margin: 18px;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
 }

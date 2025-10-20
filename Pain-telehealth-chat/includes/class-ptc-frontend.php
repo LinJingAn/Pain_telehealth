@@ -28,6 +28,9 @@ class PTC_Frontend {
             'showMotivation'=> (bool)$opts['show_motivation'],
             'apiBaseUrl'    => $opts['api_base_url'],
             'siteName'      => $opts['site_name'],
+            'pluginUrl'     => PTC_URL,
+            'botIconUrl'    => PTC_URL . 'assets/images/chat-img.svg',
+            'closeIconUrl'  => PTC_URL . 'assets/images/cancel-img.svg',
             'nonce'         => wp_create_nonce('ptc_nonce'),
         ];
 
