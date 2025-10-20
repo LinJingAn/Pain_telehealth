@@ -291,17 +291,31 @@ export default function Home() {
             : "bg-gradient-to-br from-blue-100 to-purple-200 text-gray-900"
         }`}
     >
-      <button
-        onClick={() => setDarkMode((prev) => !prev)}
-        aria-label="Toggle dark mode"
-        className="absolute top-4 right-4 p-2 rounded-full bg-white/10 backdrop-blur-md hover:bg-white/20 transition-all duration-300 transform hover:scale-105 cursor-pointer shadow-lg z-10"
-      >
-        {darkMode ? (
-          <span className="h-6 w-6 text-yellow-300">☀️</span>
-        ) : (
-          <span className="h-6 w-6 text-indigo-800">🌙</span>
-        )}
-      </button>
+      <div className="absolute top-4 right-4 flex gap-2 z-10">
+        <button
+          onClick={() => {
+            if (window.parent !== window) {
+              window.parent.postMessage({ type: 'PTC_CLOSE' }, '*');
+            }
+          }}
+          aria-label="Close chat"
+          className="p-2 rounded-full bg-red-500/80 backdrop-blur-md hover:bg-red-600 transition-all duration-300 transform hover:scale-105 cursor-pointer shadow-lg"
+          title="Close chat"
+        >
+          <span className="h-6 w-6 text-white">✕</span>
+        </button>
+        <button
+          onClick={() => setDarkMode((prev) => !prev)}
+          aria-label="Toggle dark mode"
+          className="p-2 rounded-full bg-white/10 backdrop-blur-md hover:bg-white/20 transition-all duration-300 transform hover:scale-105 cursor-pointer shadow-lg"
+        >
+          {darkMode ? (
+            <span className="h-6 w-6 text-yellow-300">☀️</span>
+          ) : (
+            <span className="h-6 w-6 text-indigo-800">🌙</span>
+          )}
+        </button>
+      </div>
 
       <h1 className="text-4xl sm:text-5xl font-extrabold mb-4 sm:mb-8 drop-shadow-lg select-none text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 animate-pulse-light text-center">
         PAIN TELEHEALTH AI
