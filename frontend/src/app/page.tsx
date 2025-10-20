@@ -269,13 +269,6 @@ export default function Home() {
       <div className="flex items-center justify-between px-4 py-3 border-b bg-[#FF2D44] border-gray-300 shadow-sm">
 
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => setHeaderExpanded(!headerExpanded)}
-            className="p-2 rounded-lg transition-all hover:bg-red-600 text-white"
-            aria-label="Toggle menu"
-          >
-            <span className="text-2xl">☰</span>
-          </button>
           <div className="flex items-center gap-2">
             <div className="bg-white rounded-full p-1">
               <Image src="/images/logo.png" alt="Pain Telehealth" width={40} height={40} />
@@ -301,18 +294,6 @@ export default function Home() {
           </button>
         </div>
       </div>
-
-      {headerExpanded && (
-        <div className="px-4 py-3 border-b bg-gray-50 border-gray-200">
-          <p className="text-sm mb-2">Here&apos;s what I can do:</p>
-          <ul className="text-xs space-y-1 text-gray-600">
-            <li>• Answer questions about pain management</li>
-            <li>• Guide you through treatment options</li>
-            <li>• Provide helpful resources</li>
-            <li>• Connect you with support</li>
-          </ul>
-        </div>
-      )}
 
       <div
         ref={chatBoxRef}
