@@ -1,12 +1,10 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import type { JSX } from "react";
+import Image from "next/image";
 
 import { startSession, sendMessageToBackend } from "../lib/api";
 import "../styles/chat.css";
-
-type PersonalityKey = "DEFAULT";
 
 interface ChatMessage {
   sender: "user" | "bot";
@@ -18,32 +16,17 @@ interface UserMemory {
   [key: string]: any;
 }
 
-const AI_PERSONALITIES: Record<
-  PersonalityKey,
-  { name: string; prompt: string; icon: JSX.Element }
-> = {
-  DEFAULT: {
-    name: " (Default)",
-    prompt:
-      "You are Pain Telehealth, a helpful and fimriendly AI assistant. Keep your responses concise and informative.",
-    icon: <span className="h-4 w-4 mr-1">✨</span>,
-  },
-};
-
 export default function Home() {
   const [message, setMessage] = useState<string>("");
   const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [botTypingText, setBotTypingText] = useState<string>("");
-  const [darkMode, setDarkMode] = useState<boolean>(true);
   const [isAuthReady] = useState<boolean>(true);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [userMemory, setUserMemory] = useState<UserMemory>({});
-  const [selectedPersonality, setSelectedPersonality] =
-    useState<PersonalityKey>("DEFAULT");
-  const [showPersonalityDropdown, setShowPersonalityDropdown] =
-    useState<boolean>(false);
   const [sessionId, setSessionId] = useState<number | null>(null);
+  const [headerExpanded, setHeaderExpanded] = useState<boolean>(false);
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
 
   useEffect(() => {
     async function initSession() {
@@ -77,46 +60,44 @@ export default function Home() {
         );
       }
 
-      const savedDark = localStorage.getItem("darkMode");
-      if (savedDark !== null) {
-        setDarkMode(JSON.parse(savedDark));
-      }
-
       const savedMemory = localStorage.getItem("userMemory");
       if (savedMemory) {
         setUserMemory(JSON.parse(savedMemory));
       }
 
-      const savedPersonality = localStorage.getItem("selectedPersonality");
-      if (savedPersonality) {
-        setSelectedPersonality(savedPersonality as PersonalityKey);
+      const savedExpanded = localStorage.getItem("isExpanded");
+      if (savedExpanded !== null) {
+        setIsExpanded(JSON.parse(savedExpanded));
       }
+
     } catch (e) {
       console.error("Failed to hydrate client state from localStorage:", e);
     }
   }, []);
 
-  const creatorName = "Mark Dennis V. Manangan";
   const chatBoxRef = useRef<HTMLDivElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const typingIntervalRef = useRef<number | null>(null);
   const botReplyAddedRef = useRef<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const isScrolledUpRef = useRef<boolean>(false);
 
   useEffect(() => {
-    localStorage.setItem("darkMode", JSON.stringify(darkMode));
-    if (darkMode) {
-      document.body.classList.add("dark-mode");
-      document.body.classList.remove("light-mode");
-    } else {
-      document.body.classList.add("light-mode");
-      document.body.classList.remove("dark-mode");
+    localStorage.setItem("isExpanded", JSON.stringify(isExpanded));
+    // Notify parent window about size change
+    if (window.parent !== window) {
+      window.parent.postMessage({
+        type: 'PTC_RESIZE',
+        payload: {
+          width: isExpanded ? window.innerWidth : 400,
+          height: isExpanded ? window.innerHeight : 560
+        }
+      }, '*');
     }
-  }, [darkMode]);
+  }, [isExpanded]);
 
-  // Save chatLog and userMemory to localStorage whenever they change
   useEffect(() => {
     localStorage.setItem("chatLog", JSON.stringify(chatLog));
   }, [chatLog]);
@@ -126,28 +107,22 @@ export default function Home() {
   }, [userMemory]);
 
   useEffect(() => {
-    localStorage.setItem("selectedPersonality", selectedPersonality);
-  }, [selectedPersonality]);
-
-  // Modified useEffect for smart scrolling
-  useEffect(() => {
     const chatBox = chatBoxRef.current;
     if (chatBox) {
       const atBottom =
-        chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 100; // 100px tolerance
+        chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 100;
       if (!isScrolledUpRef.current || atBottom) {
         chatBox.scrollTop = chatBox.scrollHeight;
       }
     }
   }, [chatLog, loading, botTypingText]);
 
-  // useEffect to attach scroll listener
   useEffect(() => {
     const chatBox = chatBoxRef.current;
     if (chatBox) {
       const handleScroll = () => {
         const atBottom =
-          chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 100; // 100px tolerance
+          chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 100;
         isScrolledUpRef.current = !atBottom;
       };
 
@@ -158,11 +133,10 @@ export default function Home() {
     }
     return;
   }, []);
-
-  // --- UI/UX Enhancement: Typing Animation logic refined ---
+  
   const typeEffect = useCallback((fullText: string) => {
     return new Promise<void>((resolve) => {
-      const words = fullText.split(" "); // Split the text into words
+      const words = fullText.split(" ");
       let wordIndex = 0;
       setBotTypingText("");
       if (typingIntervalRef.current !== null) {
@@ -176,13 +150,11 @@ export default function Home() {
         ) {
           setBotTypingText((prev) => {
             if (wordIndex < words.length) {
-              // Append the next word, plus a space if it's not the first word
               const newText =
                 prev + (wordIndex > 0 ? " " : "") + words[wordIndex];
               wordIndex++;
               return newText;
             } else {
-              // All words typed
               if (typingIntervalRef.current !== null) {
                 window.clearInterval(typingIntervalRef.current);
                 typingIntervalRef.current = null;
@@ -195,7 +167,7 @@ export default function Home() {
                 botReplyAddedRef.current = true;
               }
               resolve();
-              return prev; // Return existing text as typing is complete
+              return prev;
             }
           });
         } else {
@@ -205,7 +177,7 @@ export default function Home() {
           }
           resolve();
         }
-      }, 70); // Adjusted speed to 70ms per word for readable animation.
+      }, 70);
     });
   }, []);
 
@@ -220,7 +192,6 @@ export default function Home() {
       abortControllerRef.current = null;
     }
 
-    // Ensure any partially typed message is added to chatLog
     if (botTypingText.trim() !== "" && !botReplyAddedRef.current) {
       setChatLog((prev) => [
         ...prev,
@@ -231,17 +202,24 @@ export default function Home() {
 
     setLoading(false);
     setBotTypingText("");
-    botReplyAddedRef.current = false; // Reset for next message
+    botReplyAddedRef.current = false;
   }, [botTypingText]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event?.target?.files?.[0] ?? null;
     if (file) {
       setSelectedFile(file);
-      // Optional: Clear message input if a file is selected only if it's not already typed
       if (!message.trim()) {
         setMessage("");
       }
+    }
+  };
+
+  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setMessage(e.target.value);
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 128)}px`;
     }
   };
 
@@ -284,54 +262,61 @@ export default function Home() {
 
   return (
     <div
-      className={`h-screen flex flex-col items-center p-4 pb-0 relative font-inter transition-all duration-500 ease-in-out cursor-default
-        ${
-          darkMode
-            ? "bg-gradient-to-br from-gray-900 to-black text-gray-100"
-            : "bg-gradient-to-br from-blue-100 to-purple-200 text-gray-900"
-        }`}
+      className={`h-screen flex flex-col font-inter transition-all duration-500 ease-in-out cursor-default bg-white text-gray-900 ${
+        isExpanded ? 'w-full' : ''
+      }`}
     >
-      <div className="absolute top-4 right-4 flex gap-2 z-10">
-        <button
-          onClick={() => {
-            if (window.parent !== window) {
-              window.parent.postMessage({ type: 'PTC_CLOSE' }, '*');
-            }
-          }}
-          aria-label="Close chat"
-          className="p-2 rounded-full bg-red-500/80 backdrop-blur-md hover:bg-red-600 transition-all duration-300 transform hover:scale-105 cursor-pointer shadow-lg"
-          title="Close chat"
-        >
-          <span className="h-6 w-6 text-white">✕</span>
-        </button>
-        <button
-          onClick={() => setDarkMode((prev) => !prev)}
-          aria-label="Toggle dark mode"
-          className="p-2 rounded-full bg-white/10 backdrop-blur-md hover:bg-white/20 transition-all duration-300 transform hover:scale-105 cursor-pointer shadow-lg"
-        >
-          {darkMode ? (
-            <span className="h-6 w-6 text-yellow-300">☀️</span>
-          ) : (
-            <span className="h-6 w-6 text-indigo-800">🌙</span>
-          )}
-        </button>
+      <div className="flex items-center justify-between px-4 py-3 border-b bg-[#FF2D44] border-gray-300 shadow-sm">
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setHeaderExpanded(!headerExpanded)}
+            className="p-2 rounded-lg transition-all hover:bg-red-600 text-white"
+            aria-label="Toggle menu"
+          >
+            <span className="text-2xl">☰</span>
+          </button>
+          <div className="flex items-center gap-2">
+            <div className="bg-white rounded-full p-1">
+              <Image src="/images/logo.png" alt="Pain Telehealth" width={40} height={40} />
+            </div>
+            <div>
+              <h1 className="text-lg font-semibold text-white">Pain Telehealth</h1>
+              <p className="text-xs text-white">The team can also help</p>
+            </div>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => {
+              if (window.parent !== window) {
+                window.parent.postMessage({ type: 'PTC_CLOSE' }, '*');
+              }
+            }}
+            aria-label="Close chat"
+            className="p-2 rounded-lg transition-all hover:bg-red-600 text-white"
+            title="Close chat"
+          >
+            <span className="text-xl">✕</span>
+          </button>
+        </div>
       </div>
 
-      <h1 className="text-4xl sm:text-5xl font-extrabold mb-4 sm:mb-8 drop-shadow-lg select-none text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 animate-pulse-light text-center">
-        PAIN TELEHEALTH AI
-      </h1>
+      {headerExpanded && (
+        <div className="px-4 py-3 border-b bg-gray-50 border-gray-200">
+          <p className="text-sm mb-2">Here&apos;s what I can do:</p>
+          <ul className="text-xs space-y-1 text-gray-600">
+            <li>• Answer questions about pain management</li>
+            <li>• Guide you through treatment options</li>
+            <li>• Provide helpful resources</li>
+            <li>• Connect you with support</li>
+          </ul>
+        </div>
+      )}
 
       <div
         ref={chatBoxRef}
-        className={`w-full max-w-3xl flex-1 overflow-y-auto rounded-3xl shadow-inset-lg p-4 sm:p-6 mb-4 sm:mb-6 scrollbar-hide
-          ${darkMode ? "bg-gray-800/60" : "bg-white/70"}
-          backdrop-blur-xl space-y-4 sm:space-y-5 border border-transparent
-          ${
-            darkMode
-              ? "border-t-purple-700/50 border-l-blue-700/50"
-              : "border-t-blue-300/50 border-l-purple-300/50"
-          }
-          transition-all duration-500 ease-in-out`}
+        className={`flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar`}
         aria-live="polite"
         tabIndex={0}
       >
@@ -352,87 +337,46 @@ export default function Home() {
                 : "mr-auto items-start"
             }`}
           >
-            <span
-              className={`text-xs font-medium mb-1 opacity-70 flex items-center ${
-                msg.sender === "user"
-                  ? darkMode
-                    ? "text-blue-300"
-                    : "text-blue-600"
-                  : darkMode
-                  ? "text-purple-300"
-                  : "text-purple-600"
-              }`}
-            >
-              {msg.sender === "user" ? (
-                <span className="h-3 w-3 mr-1">👤</span>
-              ) : (
-                AI_PERSONALITIES[selectedPersonality].icon
-              )}
-              {msg.sender === "user"
-                ? userMemory.name || "You"
-                : "Pain Telehealth"}
-              <span className="ml-2 text-xs opacity-50">
-                {new Date(msg.timestamp).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </span>
-            </span>
             <div
-              className={`px-4 py-2 sm:px-5 sm:py-3 rounded-2xl break-words whitespace-pre-wrap shadow-md transform transition-all duration-300 ease-out-back ${
+              className={`px-4 py-2 sm:px-5 sm:py-3 rounded-2xl break-words whitespace-pre-wrap shadow-sm ${
                 msg.sender === "user"
-                  ? "bg-blue-600 text-white"
-                  : darkMode
-                  ? "bg-gray-700 text-gray-50"
-                  : "bg-gray-200 text-gray-800"
+                  ? "text-white"
+                  : "bg-gray-100 text-gray-800"
               }`}
+              style={msg.sender === "user" ? { backgroundColor: '#FF2D44' } : {}}
             >
               {msg.text}
             </div>
+            <span className="text-xs opacity-50 mt-1 text-gray-500">
+              {new Date(msg.timestamp).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
           </div>
         ))}
 
         {loading && botTypingText && (
           <div className="flex flex-col max-w-[90%] sm:max-w-[75%] mr-auto items-start text-sm sm:text-base">
-            <span
-              className={`text-xs font-medium mb-1 opacity-70 flex items-center ${
-                darkMode ? "text-purple-300" : "text-purple-600"
-              }`}
-            >
-              {AI_PERSONALITIES[selectedPersonality].icon}Pain Telehealth
-            </span>
-            <div
-              className={`px-4 py-2 sm:px-5 sm:py-3 rounded-2xl italic break-words whitespace-pre-wrap shadow-md ${
-                darkMode
-                  ? "bg-gray-700 text-gray-50"
-                  : "bg-gray-200 text-gray-800"
-              }`}
-            >
+            <div className="px-4 py-2 sm:px-5 sm:py-3 rounded-2xl italic break-words whitespace-pre-wrap shadow-sm bg-gray-100 text-gray-800">
               {botTypingText}
-              <span className="blinking-cursor text-purple-400">|</span>
+              <span className="blinking-cursor text-[#FF2D44]">|</span>
             </div>
           </div>
         )}
 
         {loading && !botTypingText && (
-          <div className="flex items-center justify-start text-purple-400 text-xs sm:text-sm animate-pulse ml-2">
-            <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce-dot animation-delay-0"></div>
-            <div className="w-2 h-2 bg-purple-400 rounded-full ml-1 animate-bounce-dot animation-delay-100"></div>
-            <div className="w-2 h-2 bg-purple-400 rounded-full ml-1 animate-bounce-dot animation-delay-200"></div>
+          <div className="flex items-center justify-start text-[#FF2D44] text-xs sm:text-sm animate-pulse ml-2">
+            <div className="w-2 h-2 bg-[#FF2D44] rounded-full animate-bounce-dot animation-delay-0"></div>
+            <div className="w-2 h-2 bg-[#FF2D44] rounded-full ml-1 animate-bounce-dot animation-delay-100"></div>
+            <div className="w-2 h-2 bg-[#FF2D44] rounded-full ml-1 animate-bounce-dot animation-delay-200"></div>
             <span className="ml-2">Thinking...</span>
           </div>
         )}
       </div>
 
-      <div
-        className={`w-full max-w-3xl flex items-center gap-2 sm:gap-3 p-2 rounded-xl shadow-xl backdrop-blur-lg
-        ${
-          darkMode
-            ? "bg-gray-800/70 border border-purple-700/50"
-            : "bg-white/80 border border-blue-300/50"
-        }
-        transition-all duration-500 ease-in-out mb-4`}
-      >
+      <div className="flex items-center gap-2 px-4 py-3 border-t bg-white border-gray-300 shadow-sm">
+
         <input
           type="file"
           ref={fileInputRef}
@@ -445,83 +389,85 @@ export default function Home() {
           onClick={() => fileInputRef.current?.click()}
           disabled={loading || !isAuthReady}
           aria-label="Attach file"
-          className={`flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all duration-300 transform active:scale-95 shadow-lg
-            ${
-              darkMode
-                ? "bg-gray-700 text-gray-300 hover:bg-gray-600"
-                : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-            }
-            disabled:opacity-40 disabled:cursor-not-allowed`}
+          className="flex-shrink-0 p-2 rounded-lg transition-all hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          <span className="h-5 w-5 sm:h-6 sm:w-6">＋</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+          </svg>
         </button>
 
-        <input
-          type="text"
+        <button
+          onClick={() => {}}
+          disabled={loading || !isAuthReady}
+          aria-label="Emoji picker"
+          className="flex-shrink-0 p-2 rounded-lg transition-all hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+            <line x1="9" y1="9" x2="9.01" y2="9"/>
+            <line x1="15" y1="9" x2="15.01" y2="9"/>
+          </svg>
+        </button>
+
+        <textarea
+          ref={textareaRef}
           value={message}
-          placeholder={"Type your message to Pain Telehealth..."}
-          onChange={(e) => setMessage(e.target.value)}
+          placeholder="Type your message..."
+          onChange={handleTextareaChange}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
               if (!loading && (message.trim() || selectedFile)) {
                 void sendMessage();
+                if (textareaRef.current) {
+                  textareaRef.current.style.height = 'auto';
+                }
               }
             }
           }}
           disabled={loading || !isAuthReady}
           aria-label="Type your message"
-          className={`flex-1 px-3 py-2 sm:px-5 sm:py-3 rounded-xl border-none focus:outline-none focus:ring-0 placeholder-gray-400 text-sm sm:text-base
-            ${
-              darkMode
-                ? "bg-gray-700/50 text-gray-100 caret-purple-400 focus:bg-gray-700"
-                : "bg-white/70 text-gray-900 caret-blue-600 focus:bg-white"
-            }
-            disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300`}
+          rows={1}
+          className="flex-1 px-3 py-2 rounded-lg border-none focus:outline-none focus:ring-0 placeholder-gray-400 text-sm resize-none max-h-32 overflow-y-auto bg-gray-100 text-gray-900 focus:bg-red-200 disabled:opacity-100 disabled:cursor-not-allowed transition-all duration-200"
+          style={{ minHeight: '40px' }}
         />
+
         <button
           onClick={loading ? stopTyping : () => void sendMessage()}
           disabled={
             (!message.trim() && !selectedFile && !loading) || !isAuthReady
           }
           aria-label={loading ? "Stop generating response" : "Send message"}
-          className={`flex-shrink-0 px-4 py-2 sm:px-6 sm:py-3 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg text-sm sm:text-base
-            ${
-              loading
-                ? darkMode
-                  ? "bg-red-600 text-white hover:bg-red-500 animate-pulse"
-                  : "bg-red-500 text-white hover:bg-red-400"
-                : darkMode
-                ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white hover:from-purple-500 hover:to-indigo-500"
-                : "bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-400 hover:to-purple-400"
-            }
-            disabled:opacity-40 disabled:cursor-not-allowed`}
+          className={`flex-shrink-0 p-2 rounded-full transition-all transform active:scale-95 ${
+            loading
+              ? "bg-red-500 hover:bg-red-600"
+              : "bg-[#FF2D44] hover:bg-[#FF2D44] text-white"
+          } disabled:opacity-40 disabled:cursor-not-allowed text-white`}
         >
           {loading ? (
-            <span className="h-5 w-5 inline-block sm:mr-1">⏹</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="6" y="6" width="12" height="12"/>
+            </svg>
           ) : (
-            <span className="h-5 w-5 inline-block sm:mr-1">✈️</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+            </svg>
           )}
-          <span className="hidden sm:inline">{loading ? "Stop" : "Send"}</span>
         </button>
       </div>
+
       {selectedFile && (
-        <div
-          className={`flex items-center justify-center space-x-2 p-2 rounded-lg text-xs sm:text-sm mt-2 mb-4
-            ${
-              darkMode
-                ? "bg-gray-700 text-gray-200"
-                : "bg-gray-200 text-gray-700"
-            }`}
-        >
-          <span>
-            {selectedFile.type.startsWith("image/") ? "Image" : "File"}:{" "}
+        <div className="flex items-center justify-between px-4 py-2 text-xs border-t bg-gray-50 border-gray-200">
+          <span className="text-gray-600">
+            {selectedFile.type.startsWith("image/") ? "📷 Image" : "📎 File"}:{" "}
             {selectedFile.name}
           </span>
           <button
             onClick={removeSelectedFile}
-            className="text-red-500 hover:text-red-700"
+            className="text-red-500 hover:text-red-600 font-bold"
           >
-            &times;
+            ✕
           </button>
         </div>
       )}

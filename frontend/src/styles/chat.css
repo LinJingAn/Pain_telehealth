@@ -1,46 +1,74 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 body { font-family: 'Inter', sans-serif; margin: 0; padding: 0; }
 
-/* General scrollbar styling */
 ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
 }
 
-/* Track */
 ::-webkit-scrollbar-track {
     background: transparent;
 }
 
-/* Handle */
 ::-webkit-scrollbar-thumb {
-    background: rgba(156, 163, 175, 0.5); /* gray-400 with opacity */
+    background: rgba(156, 163, 175, 0.5);
     border-radius: 10px;
 }
 
-/* Handle on hover */
 ::-webkit-scrollbar-thumb:hover {
-    background: rgba(156, 163, 175, 0.7); /* darker on hover */
+    background: rgba(156, 163, 175, 0.7);
 }
 
-/* Dark mode scrollbar */
 body.dark-mode ::-webkit-scrollbar-thumb {
-    background: rgba(75, 85, 99, 0.5); /* gray-600 with opacity */
+    background: rgba(75, 85, 99, 0.5);
 }
 body.dark-mode ::-webkit-scrollbar-thumb:hover {
-    background: rgba(75, 85, 99, 0.7); /* darker on hover */
+    background: rgba(75, 85, 99, 0.7);
 }
 
-/* Hide scrollbar for IE, Edge and Firefox */
 .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
 }
 
+.custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(156, 163, 175, 0.4);
+    border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(156, 163, 175, 0.6);
+}
+
+.custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(156, 163, 175, 0.4) transparent;
+}
+
+body.dark-mode .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(107, 114, 128, 0.5);
+}
+
+body.dark-mode .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(107, 114, 128, 0.7);
+}
+
+body.dark-mode .custom-scrollbar {
+    scrollbar-color: rgba(107, 114, 128, 0.5) transparent;
+}
+
 .blinking-cursor {
   font-weight: 100;
   font-size: 1.2em;
-  color: #a855f7;
+  color: #f97316;
   animation: blink 1s infinite;
 }
 @keyframes blink {
