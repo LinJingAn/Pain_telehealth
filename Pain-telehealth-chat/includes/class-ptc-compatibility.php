@@ -1,9 +1,6 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
-/**
- * Handles compatibility with common WordPress themes and plugins
- */
 class PTC_Compatibility {
     
     public function __construct() {
@@ -11,13 +8,9 @@ class PTC_Compatibility {
         add_action('wp_footer', [$this, 'add_mobile_viewport_fix'], 999);
     }
     
-    /**
-     * Add CSS fixes for common theme/plugin conflicts
-     */
     public function add_compatibility_fixes() {
         ?>
         <style id="ptc-compatibility-css">
-            /* Reset common conflicting styles */
             #ptc-fab *, 
             #ptc-container *, 
             #ptc-btn *, 
@@ -28,7 +21,6 @@ class PTC_Compatibility {
                 box-sizing: border-box !important;
             }
             
-            /* Re-enable our animations */
             #ptc-iframe {
                 transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
             }
@@ -41,7 +33,6 @@ class PTC_Compatibility {
                 transition: opacity 0.2s ease, transform 0.2s ease !important;
             }
             
-            /* Prevent common link/button style inheritance */
             #ptc-btn {
                 text-decoration: none !important;
                 text-transform: none !important;
@@ -50,7 +41,6 @@ class PTC_Compatibility {
                 text-shadow: none !important;
             }
             
-            /* Fix for themes that set global link colors */
             #ptc-btn:link,
             #ptc-btn:visited,
             #ptc-btn:hover,
@@ -59,12 +49,10 @@ class PTC_Compatibility {
                 text-decoration: none !important;
             }
             
-            /* Prevent overflow issues from parent elements */
             body:has(#ptc-container) {
                 position: relative;
             }
             
-            /* Fix for themes with aggressive z-index */
             #ptc-fab {
                 z-index: 999998 !important;
             }
@@ -73,20 +61,16 @@ class PTC_Compatibility {
                 z-index: 999997 !important;
             }
             
-            /* Mobile-specific fixes */
             @media only screen and (max-width: 480px) {
-                /* Ensure the container is above everything on mobile */
                 #ptc-container {
                     z-index: 999999 !important;
                 }
                 
-                /* Prevent mobile menu/header conflicts */
                 #ptc-container[style*="display: block"] {
                     z-index: 999999 !important;
                 }
             }
             
-            /* Fix for common page builders (Elementor, Divi, etc.) */
             .elementor #ptc-fab,
             .et-db #ptc-fab,
             .vc_row #ptc-fab,
@@ -94,13 +78,11 @@ class PTC_Compatibility {
                 z-index: 999998 !important;
             }
             
-            /* Fix for WooCommerce cart/checkout overlays */
             .woocommerce #ptc-fab,
             .woocommerce-page #ptc-fab {
                 z-index: 999998 !important;
             }
             
-            /* Prevent interference from lazy loading plugins */
             #ptc-btn img {
                 opacity: 1 !important;
                 visibility: visible !important;
@@ -109,16 +91,12 @@ class PTC_Compatibility {
         <?php
     }
     
-    /**
-     * Add mobile viewport and touch event fixes
-     */
     public function add_mobile_viewport_fix() {
         ?>
         <script id="ptc-mobile-fixes">
         (function() {
             'use strict';
             
-            // Prevent double-tap zoom on button
             if ('ontouchstart' in window || navigator.maxTouchPoints) {
                 document.addEventListener('DOMContentLoaded', function() {
                     var btn = document.getElementById('ptc-btn');
@@ -136,19 +114,16 @@ class PTC_Compatibility {
                 });
             }
             
-            // Fix for iOS viewport height issues
             if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
                 window.addEventListener('resize', function() {
                     var vh = window.innerHeight * 0.01;
                     document.documentElement.style.setProperty('--vh', vh + 'px');
                 });
                 
-                // Set initial value
                 var vh = window.innerHeight * 0.01;
                 document.documentElement.style.setProperty('--vh', vh + 'px');
             }
             
-            // Prevent scroll issues on Android
             if (/Android/.test(navigator.userAgent)) {
                 document.addEventListener('DOMContentLoaded', function() {
                     var container = document.getElementById('ptc-container');

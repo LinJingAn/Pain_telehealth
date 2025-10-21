@@ -1,9 +1,7 @@
-/* Plugin CSS Isolation - Prevent conflicts with theme/other plugins */
 :root {
   --ptc-theme: #0a6cff;
 }
 
-/* Reset and isolate plugin elements */
 #ptc-fab,
 #ptc-container,
 #ptc-btn,
@@ -20,7 +18,6 @@
   box-sizing: border-box;
 }
 
-/* FAB Container */
 #ptc-fab {
   position: fixed !important;
   bottom: 18px !important;
@@ -41,7 +38,6 @@
   align-items: flex-start !important;
 }
 
-/* Main Container */
 #ptc-container {
   position: fixed !important;
   bottom: 20px !important;
@@ -67,7 +63,6 @@
   align-items: flex-start !important; 
 }
 
-/* Chat Button */
 #ptc-btn {
   width: 60px !important;
   height: 60px !important;
@@ -110,7 +105,6 @@
   outline-offset: 2px !important;
 }
 
-/* Button Icon */
 #ptc-btn img.ptc-bot-icon {
   width: 30px !important;
   height: 30px !important;
@@ -128,7 +122,6 @@
   transform: scale(0.8) !important;
 }
 
-/* Iframe */
 #ptc-iframe {
   width: 400px !important;
   height: 600px !important;
@@ -170,7 +163,6 @@
   }
 }
 
-/* Mobile Responsive Styles - Isolated to prevent conflicts */
 @media only screen and (max-width: 480px) {
   #ptc-container {
     position: fixed !important;
@@ -180,7 +172,7 @@
     bottom: 0 !important;
     width: 100vw !important;
     height: 100vh !important;
-    height: 100dvh !important; /* Dynamic viewport height for mobile browsers */
+    height: 100dvh !important;
     align-items: flex-end !important;
     justify-content: flex-end !important;
     background: transparent !important;
@@ -191,20 +183,17 @@
     overflow: hidden !important;
   }
   
-  /* Backdrop when chat is open */
   #ptc-container:has(#ptc-iframe[style*="display: block"]) {
     background: rgba(0, 0, 0, 0.5) !important;
     pointer-events: auto !important;
   }
   
-  /* Hide button when chat is open on mobile */
   #ptc-container:has(#ptc-iframe[style*="display: block"]) #ptc-btn {
     display: none !important;
     opacity: 0 !important;
     visibility: hidden !important;
   }
   
-  /* Fullscreen iframe on mobile */
   #ptc-iframe {
     width: 100vw !important;
     height: 100vh !important;
@@ -246,7 +235,6 @@
     }
   }
   
-  /* Mobile button positioning */
   #ptc-btn {
     position: static !important;
     margin: 18px !important;
@@ -267,7 +255,6 @@
   }
 }
 
-/* Tablet landscape adjustments */
 @media only screen and (min-width: 481px) and (max-width: 768px) {
   #ptc-iframe {
     width: 380px !important;
@@ -275,7 +262,6 @@
   }
 }
 
-/* Prevent body scroll when chat is open on mobile */
 @media only screen and (max-width: 480px) {
   body:has(#ptc-iframe[style*="display: block"]) {
     overflow: hidden !important;
