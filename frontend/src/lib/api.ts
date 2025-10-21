@@ -1,7 +1,7 @@
-export const AIP_BASE = process.env.NEXT_PUBLIC_AIP_BASE || 'http://localhost:8000';
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://pain-telehealth.duckdns.org';
 
 export async function startSession(patientName = 'User') {
-    const res = await fetch(`${AIP_BASE}/chat/start_session`, {
+    const res = await fetch(`${API_BASE}/chat/start_session`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -13,7 +13,7 @@ export async function startSession(patientName = 'User') {
 }
 
 export  async function sendMessageToBackend(sessionId: number, text: string) {
-    const res = await fetch(`${AIP_BASE}/chat/message`, {
+    const res = await fetch(`${API_BASE}/chat/message`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: sessionId, text, signals: {} }),
