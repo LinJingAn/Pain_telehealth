@@ -289,7 +289,7 @@ export default function Home() {
           </div>
           
           <h1 className="text-2xl font-semibold text-gray-800">Pain Telehealth</h1>
-          <p className="text-gray-500 text-sm">Loading your telehealth assistant...</p>
+          <p className="text-gray-500 text-sm">Carregando seu assistente de telesaúde...</p>
         </div>
       </div>
     );
@@ -310,7 +310,7 @@ export default function Home() {
             </div>
             <div>
               <h1 className="text-lg font-semibold text-white">Pain Telehealth</h1>
-              <p className="text-xs text-white">The team can also help</p>
+              <p className="text-xs text-white">A equipe também pode ajudar</p>
             </div>
           </div>
         </div>
@@ -338,9 +338,9 @@ export default function Home() {
       >
         {chatLog.length === 0 && !loading && (
           <div className="text-center text-gray-400 italic mt-10 sm:mt-20 text-sm sm:text-base">
-            Start a conversation with Pain Telehealth!
+            Inicie uma conversa com o Pain Telehealth!
             {userMemory.name && (
-              <p className="mt-2">Welcome back, {userMemory.name}!</p>
+              <p className="mt-2">Bem-vindo de volta, {userMemory.name}!</p>
             )}
           </div>
         )}
@@ -386,7 +386,7 @@ export default function Home() {
             <div className="w-2 h-2 bg-[#FF2D44] rounded-full animate-bounce-dot animation-delay-0"></div>
             <div className="w-2 h-2 bg-[#FF2D44] rounded-full ml-1 animate-bounce-dot animation-delay-100"></div>
             <div className="w-2 h-2 bg-[#FF2D44] rounded-full ml-1 animate-bounce-dot animation-delay-200"></div>
-            <span className="ml-2">Thinking...</span>
+            <span className="ml-2">Pensando...</span>
           </div>
         )}
       </div>
@@ -429,7 +429,7 @@ export default function Home() {
         <textarea
           ref={textareaRef}
           value={message}
-          placeholder="Type your message..."
+          placeholder="Digite sua mensagem..."
           onChange={handleTextareaChange}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
