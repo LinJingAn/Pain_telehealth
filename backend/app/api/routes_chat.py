@@ -2,8 +2,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
 from sqlalchemy import insert, select, func
-from app.core.database import SessionLocal, chat_sessions, chat_messages
-from app.rules.engine import detect_red_flags, analyze_message_content
+from app.core.database import SessionLocal, chat_sessions, chat_messages, mcr_mappings
+from app.rules.engine import detect_red_flags, analyze_message_content, map_mcr_to_stable_ids
 from app.chat.pipeline import compose_answer_with_rag
 from app.llm.pipeline import run_chat_rag
 from app.guardrails.filter import violates_negative_keywords
@@ -91,11 +91,12 @@ def message(body: ChatMessage):
         first_message = is_first_user_message(db, body.session_id)
         
         # Save user message
-        db.execute(
+        msg_result = db.execute(
             insert(chat_messages).values(
                 session_id=body.session_id, role='user', content=body.text
-            )
+            ).returning(chat_messages.c.id)
         )
+        message_id = msg_result.scalar_one()
         
         # For first message, provide simple welcome
         if first_message:
@@ -104,6 +105,25 @@ def message(body: ChatMessage):
             # Check for critical red flags only (keep safety)
             reds = detect_red_flags(body.signals or {})
             content_analysis = analyze_message_content(body.text)
+            
+            # Map to stable narrative and treatment IDs
+            mcr_mapping = map_mcr_to_stable_ids(body.text, body.signals)
+            
+            # Save MCR mapping to database if we have meaningful mappings
+            if mcr_mapping.get('has_mappings'):
+                db.execute(
+                    insert(mcr_mappings).values(
+                        session_id=body.session_id,
+                        message_id=message_id,
+                        narrative_id=mcr_mapping.get('primary_narrative'),
+                        treatment_id=mcr_mapping.get('primary_treatment'),
+                        confidence_score=max(
+                            mcr_mapping.get('primary_narrative_confidence', 0),
+                            mcr_mapping.get('primary_treatment_confidence', 0)
+                        ),
+                        extracted_signals=body.signals or {}
+                    )
+                )
             
             # Critical warning for red flags
             if reds.get('has_red_flags') or content_analysis.get('red_flags', {}).get('has_red_flags'):

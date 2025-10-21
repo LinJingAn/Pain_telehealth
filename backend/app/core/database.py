@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, MetaData, Table, Column, Integer, BigInteger, Text, ForeignKey, TIMESTAMP
+from sqlalchemy import create_engine, MetaData, Table, Column, Integer, BigInteger, Text, ForeignKey, TIMESTAMP, Date, Boolean, DECIMAL
 from sqlalchemy.dialects.postgresql import VARCHAR, JSONB
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import text
@@ -57,4 +57,78 @@ chat_messages = Table('chat_messages', metadata,
     Column('ts', TIMESTAMP, default=datetime.utcnow),
     Column('role', Text),
     Column('content', Text),
+)
+
+narratives = Table('narratives', metadata,
+    Column('id', Integer, primary_key=True),
+    Column('narrative_id', VARCHAR(64), unique=True, nullable=False),
+    Column('title', Text, nullable=False),
+    Column('description', Text),
+    Column('category', VARCHAR(128)),
+    Column('created_at', TIMESTAMP, default=datetime.utcnow)
+)
+
+smart_goals = Table('smart_goals', metadata,
+    Column('id', BigInteger, primary_key=True),
+    Column('session_id', BigInteger, ForeignKey('chat_sessions.id', ondelete='CASCADE')),
+    Column('treatment_id', VARCHAR(64)),
+    Column('narrative_id', VARCHAR(64)),
+    Column('goal_text', Text, nullable=False),
+    Column('specific', Text),
+    Column('measurable', Text),
+    Column('achievable', Text),
+    Column('relevant', Text),
+    Column('time_bound', Text),
+    Column('status', VARCHAR(32), default='active'),
+    Column('created_at', TIMESTAMP, default=datetime.utcnow),
+    Column('updated_at', TIMESTAMP, default=datetime.utcnow)
+)
+
+diary_entries = Table('diary_entries', metadata,
+    Column('id', BigInteger, primary_key=True),
+    Column('session_id', BigInteger, ForeignKey('chat_sessions.id', ondelete='CASCADE')),
+    Column('entry_date', Date, nullable=False),
+    Column('pain_intensity', Integer),
+    Column('triggers', Text),
+    Column('activities', Text),
+    Column('mood', VARCHAR(64)),
+    Column('notes', Text),
+    Column('sleep_quality', Integer),
+    Column('medication_taken', Boolean, default=False),
+    Column('created_at', TIMESTAMP, default=datetime.utcnow)
+)
+
+diary_summaries = Table('diary_summaries', metadata,
+    Column('id', BigInteger, primary_key=True),
+    Column('session_id', BigInteger, ForeignKey('chat_sessions.id', ondelete='CASCADE')),
+    Column('summary_type', VARCHAR(32), nullable=False),
+    Column('start_date', Date, nullable=False),
+    Column('end_date', Date, nullable=False),
+    Column('avg_pain_intensity', DECIMAL(3, 1)),
+    Column('avg_sleep_quality', DECIMAL(3, 1)),
+    Column('total_entries', Integer),
+    Column('common_triggers', Text),
+    Column('summary_text', Text),
+    Column('motivational_message', Text),
+    Column('created_at', TIMESTAMP, default=datetime.utcnow)
+)
+
+motivational_messages = Table('motivational_messages', metadata,
+    Column('id', Integer, primary_key=True),
+    Column('message_id', VARCHAR(64), unique=True, nullable=False),
+    Column('context', VARCHAR(128)),
+    Column('message_text', Text, nullable=False),
+    Column('language', VARCHAR(8), default='pt'),
+    Column('created_at', TIMESTAMP, default=datetime.utcnow)
+)
+
+mcr_mappings = Table('mcr_mappings', metadata,
+    Column('id', BigInteger, primary_key=True),
+    Column('session_id', BigInteger, ForeignKey('chat_sessions.id', ondelete='CASCADE')),
+    Column('message_id', BigInteger, ForeignKey('chat_messages.id', ondelete='CASCADE')),
+    Column('narrative_id', VARCHAR(64)),
+    Column('treatment_id', VARCHAR(64)),
+    Column('confidence_score', DECIMAL(3, 2)),
+    Column('extracted_signals', JSONB, default={}),
+    Column('created_at', TIMESTAMP, default=datetime.utcnow)
 )
