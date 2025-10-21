@@ -1,7 +1,6 @@
 (function(){
   'use strict';
   
-  // Guard against multiple initializations
   if (typeof window === 'undefined') return;
   if (window.PTC_INITIALIZED) return;
   if (!window.PTC_CONFIG) return;
@@ -11,7 +10,6 @@
   const container = document.getElementById('ptc-container');
   if (!fabMount || !container) return;
 
-  // Mark as initialized
   window.PTC_INITIALIZED = true;
 
   container.style.zIndex = String(C.zIndex || 999997);
@@ -60,7 +58,6 @@
     
     botImg.classList.add('switching');
     
-    // Prevent body scroll on mobile when chat is open
     if (window.innerWidth <= 480) {
       if (isOpen) {
         document.body.style.overflow = 'hidden';
@@ -80,7 +77,6 @@
         botImg.src = closeIconUrl;
         botImg.alt = 'Close chatbot';
         btn.setAttribute('aria-label', 'Close chatbot');
-        // Set focus to iframe after a short delay to ensure it's ready
         setTimeout(() => {
           try { iframe.focus(); } catch(e){}
         }, 100);
@@ -100,7 +96,6 @@
     } catch(e){}
   }
 
-  // Use capture phase and stopPropagation to prevent conflicts
   btn.addEventListener('click', function(e) {
     e.preventDefault();
     e.stopPropagation();
@@ -108,12 +103,10 @@
     toggle();
   }, { capture: true });
   
-  // Prevent drag events on button
   btn.addEventListener('dragstart', function(e) {
     e.preventDefault();
   });
   
-  // Click backdrop to close on mobile
   if (window.innerWidth <= 480) {
     container.addEventListener('click', function(e) {
       if (e.target === container && iframe.style.display === 'block') {
@@ -145,20 +138,16 @@
     }
   });
 
-  // Handle messages from iframe with origin validation
   window.addEventListener('message', (ev) => {
     if (!ev || !ev.data || typeof ev.data !== 'object') return;
     
-    // Basic origin check - only allow messages from our iframe or specific domains
     try {
       const iframeSrc = new URL(C.iframeSrc);
       const eventOrigin = new URL(ev.origin);
       if (eventOrigin.origin !== iframeSrc.origin) {
-        // Allow only if it's from our expected iframe domain
         return;
       }
     } catch(e) {
-      // If URL parsing fails, allow it (for backwards compatibility)
     }
     
     if (ev.data.type === 'PTC_CLOSE') {
@@ -178,7 +167,6 @@
     resizeTimeout = setTimeout(() => {
       adjustIframeWidth();
       
-      // Update body scroll lock on orientation change
       if (iframe.style.display === 'block' && window.innerWidth <= 480) {
         document.body.style.overflow = 'hidden';
         document.body.style.position = 'fixed';
@@ -191,7 +179,6 @@
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     
-    // Mobile
     if (vw <= 480) {
       iframe.style.width = '100vw';
       iframe.style.height = '100vh';
@@ -201,7 +188,6 @@
       iframe.removeAttribute('width');
       iframe.removeAttribute('height');
     } 
-    // Tablet
     else if (vw <= 768 || (vw <= 1024 && vh <= 768)) {
       iframe.style.width = '380px';
       iframe.style.height = '580px';
@@ -211,7 +197,6 @@
       iframe.removeAttribute('width');
       iframe.removeAttribute('height');
     } 
-    // Desktop
     else {
       iframe.style.width = C.width + 'px';
       iframe.style.height = C.height + 'px';
@@ -225,7 +210,6 @@
 
   adjustIframeWidth();
   
-  // Cleanup on page unload
   window.addEventListener('beforeunload', () => {
     try {
       document.body.style.overflow = '';

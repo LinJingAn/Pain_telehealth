@@ -11,7 +11,6 @@ class PTC_Frontend {
     public function assets() {
         $opts = ptc_get_option();
 
-        // Enqueue styles with higher specificity to prevent theme conflicts
         wp_enqueue_style(
             'ptc-chatbot-style',
             PTC_URL . 'assets/css/chatbot.css',
@@ -20,21 +19,17 @@ class PTC_Frontend {
             'all'
         );
         
-        // Add inline CSS for additional isolation if needed
         $inline_css = '
-        /* Additional CSS isolation for plugin */
         #ptc-fab, #ptc-container, #ptc-btn, #ptc-iframe {
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
-        /* Prevent theme interference */
         #ptc-btn a, #ptc-btn button {
             all: unset !important;
         }
         ';
         wp_add_inline_style('ptc-chatbot-style', $inline_css);
 
-        // Enqueue script with proper dependencies
         wp_enqueue_script(
             'ptc-chatbot',
             PTC_URL . 'assets/js/chatbot.js',
