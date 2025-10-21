@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import Image from "next/image";
 
 import { startSession, sendMessageToBackend } from "../lib/api";
+import { persistentStorage, sessionStorage } from "../lib/storage";
 import "../styles/chat.css";
 
 interface ChatMessage {
@@ -37,7 +38,6 @@ export default function Home() {
       } catch (e) {
         console.log("Failed to start chat session", e);
       } finally {
-        // Add a minimum delay to show the loading screen
         setTimeout(() => {
           setIsInitializing(false);
         }, 800);
@@ -50,15 +50,10 @@ export default function Home() {
     try {
       if (typeof window === "undefined") return;
 
-      const savedChat = localStorage.getItem("chatLog");
+      const savedChat = sessionStorage.getChatLog();
       if (savedChat) {
-        const parsed = JSON.parse(savedChat) as {
-          sender: "user" | "bot";
-          text: string;
-          timestamp: string;
-        }[];
         setChatLog(
-          parsed.map((msg) => ({
+          savedChat.map((msg: any) => ({
             sender: msg.sender,
             text: msg.text,
             timestamp: new Date(msg.timestamp),
@@ -66,18 +61,23 @@ export default function Home() {
         );
       }
 
-      const savedMemory = localStorage.getItem("userMemory");
-      if (savedMemory) {
-        setUserMemory(JSON.parse(savedMemory));
+      const savedSessionId = sessionStorage.getSessionId();
+      if (savedSessionId !== null) {
+        setSessionId(savedSessionId);
       }
 
-      const savedExpanded = localStorage.getItem("isExpanded");
+      const savedMemory = persistentStorage.getUserMemory();
+      if (savedMemory) {
+        setUserMemory(savedMemory);
+      }
+
+      const savedExpanded = persistentStorage.getIsExpanded();
       if (savedExpanded !== null) {
-        setIsExpanded(JSON.parse(savedExpanded));
+        setIsExpanded(savedExpanded);
       }
 
     } catch (e) {
-      console.error("Failed to hydrate client state from localStorage:", e);
+      console.error("Failed to hydrate client state from storage:", e);
     }
   }, []);
 
@@ -91,8 +91,7 @@ export default function Home() {
   const isScrolledUpRef = useRef<boolean>(false);
 
   useEffect(() => {
-    localStorage.setItem("isExpanded", JSON.stringify(isExpanded));
-    // Notify parent window about size change
+    persistentStorage.setIsExpanded(isExpanded);
     if (window.parent !== window) {
       window.parent.postMessage({
         type: 'PTC_RESIZE',
@@ -105,12 +104,18 @@ export default function Home() {
   }, [isExpanded]);
 
   useEffect(() => {
-    localStorage.setItem("chatLog", JSON.stringify(chatLog));
+    sessionStorage.setChatLog(chatLog);
   }, [chatLog]);
 
   useEffect(() => {
-    localStorage.setItem("userMemory", JSON.stringify(userMemory));
+    persistentStorage.setUserMemory(userMemory);
   }, [userMemory]);
+
+  useEffect(() => {
+    if (sessionId !== null) {
+      sessionStorage.setSessionId(sessionId);
+    }
+  }, [sessionId]);
 
   useEffect(() => {
     const chatBox = chatBoxRef.current;
@@ -266,12 +271,10 @@ export default function Home() {
     }
   }, [message, loading, sessionId, typeEffect]);
 
-  // Show loading screen while initializing
   if (isInitializing) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-white">
         <div className="flex flex-col items-center gap-6">
-          {/* Logo with spinning circle */}
           <div className="relative">
             <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#FF2D44] border-r-[#FF2D44] animate-spin" style={{ width: '112px', height: '112px' }}></div>
             <div className="bg-white rounded-full p-4 shadow-lg relative z-10">
