@@ -9,6 +9,8 @@ from app.api.routes_kb import router as kb_router
 from app.api.routes_search import router as search_router
 from app.api.routes_chat import router as chat_router
 from app.api.routes_reports import router as reports_router
+from app.api.routes_diary import router as diary_router
+from app.api.routes_goals import router as goals_router
 
 app = FastAPI(title=settings.app_name)
 
@@ -32,3 +34,5 @@ app.include_router(kb_router, prefix="/kb", tags=["knowledge-base"])
 app.include_router(search_router, prefix="", tags=["search"])
 app.include_router(chat_router, prefix="/chat", tags=["chat"])
 app.include_router(reports_router, prefix="/reports", tags=["reports"])
+app.include_router(diary_router, prefix="", tags=["diary"])
+app.include_router(goals_router, prefix="", tags=["goals"])
