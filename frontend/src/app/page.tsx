@@ -22,19 +22,28 @@ export default function Home() {
   const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [botTypingText, setBotTypingText] = useState<string>("");
-  const [isAuthReady] = useState<boolean>(true);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [userMemory, setUserMemory] = useState<UserMemory>({});
   const [sessionId, setSessionId] = useState<number | null>(null);
-  const [headerExpanded, setHeaderExpanded] = useState<boolean>(false);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
+
+  const [shouldShowWelcome, setShouldShowWelcome] = useState<boolean>(false);
 
   useEffect(() => {
     async function initSession() {
       try {
-        const res = await startSession(userMemory.name || "User");
-        setSessionId(res.session_id);
+        const savedChat = sessionStorage.getChatLog();
+        const savedSessionId = sessionStorage.getSessionId();
+        
+        if (savedSessionId !== null && savedChat && savedChat.length > 0) {
+          setSessionId(savedSessionId);
+          setShouldShowWelcome(false);
+        } else {
+          const res = await startSession(userMemory.name || "User");
+          setSessionId(res.session_id);
+          setShouldShowWelcome(true);
+        }
       } catch (e) {
         console.log("Failed to start chat session", e);
       } finally {
@@ -188,7 +197,7 @@ export default function Home() {
           }
           resolve();
         }
-      }, 70);
+      }, 100);
     });
   }, []);
 
@@ -215,6 +224,22 @@ export default function Home() {
     setBotTypingText("");
     botReplyAddedRef.current = false;
   }, [botTypingText]);
+
+  useEffect(() => {
+    async function showWelcome() {
+      if (shouldShowWelcome && !isInitializing) {
+        setLoading(true);
+        botReplyAddedRef.current = false;
+        
+        const welcomeText = "Olá! Estou aqui para ajudar com questões sobre dor crônica e fornecer orientações gerais. Sobre o que você gostaria de saber?";
+        await typeEffect(welcomeText);
+        
+        setLoading(false);
+        setShouldShowWelcome(false);
+      }
+    }
+    showWelcome();
+  }, [shouldShowWelcome, isInitializing, typeEffect]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event?.target?.files?.[0] ?? null;
@@ -403,7 +428,7 @@ export default function Home() {
 
         <button
           onClick={() => fileInputRef.current?.click()}
-          disabled={loading || !isAuthReady}
+          disabled={loading}
           aria-label="Attach file"
           className="flex-shrink-0 p-2 rounded-lg transition-all hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
         >
@@ -414,7 +439,7 @@ export default function Home() {
 
         <button
           onClick={() => {}}
-          disabled={loading || !isAuthReady}
+          disabled={loading}
           aria-label="Emoji picker"
           className="flex-shrink-0 p-2 rounded-lg transition-all hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
         >
@@ -442,7 +467,7 @@ export default function Home() {
               }
             }
           }}
-          disabled={loading || !isAuthReady}
+          disabled={loading}
           aria-label="Type your message"
           rows={1}
           className="flex-1 px-3 py-2 rounded-lg border-none focus:outline-none focus:ring-0 placeholder-gray-400 text-sm resize-none max-h-32 overflow-y-auto bg-gray-100 text-gray-900 focus:bg-red-200 disabled:opacity-100 disabled:cursor-not-allowed transition-all duration-200"
@@ -451,9 +476,7 @@ export default function Home() {
 
         <button
           onClick={loading ? stopTyping : () => void sendMessage()}
-          disabled={
-            (!message.trim() && !selectedFile && !loading) || !isAuthReady
-          }
+          disabled={(!message.trim() && !selectedFile && !loading)}
           aria-label={loading ? "Stop generating response" : "Send message"}
           className={`flex-shrink-0 p-2 rounded-full transition-all transform active:scale-95 ${
             loading
