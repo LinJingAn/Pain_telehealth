@@ -51,7 +51,7 @@ Por favor, forneça uma resposta útil e empática sobre o manejo da dor crônic
     return ("Obrigado pela sua pergunta. Posso ajudar com informações sobre dor crônica e orientações gerais. "
             "Poderia me dizer mais sobre o que você gostaria de saber?")
 
-# Enhanced start session endpoint
+# Start session endpoint (legacy - consider using /session/start instead)
 @router.post('/start_session')
 def start_session(body: StartSession):
     with SessionLocal.begin() as db:
@@ -62,7 +62,7 @@ def start_session(body: StartSession):
         ).scalar_one()
     return {'session_id': sid, 'message': 'Sessão iniciada com sucesso'}
 
-# Simplified message endpoint - much cleaner and less verbose
+# Chat message endpoint
 @router.post('/message')
 def message(body: ChatMessage):
     with SessionLocal.begin() as db:

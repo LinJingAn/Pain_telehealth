@@ -137,3 +137,24 @@ CREATE TABLE IF NOT EXISTS mcr_mappings (
 
 CREATE INDEX IF NOT EXISTS idx_mcr_mappings_session ON mcr_mappings(session_id);
 CREATE INDEX IF NOT EXISTS idx_smart_goals_session ON smart_goals(session_id);
+
+-- users table (email identity)
+CREATE EXTENSION IF NOT EXISTS citext;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE TABLE IF NOT EXISTS users (
+  user_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email CITEXT UNIQUE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- chat_sessions: add user_id + session_state
+ALTER TABLE IF EXISTS chat_sessions
+  ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(user_id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS session_state JSONB DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now();
+CREATE INDEX IF NOT EXISTS ix_chat_sessions_user_created ON chat_sessions(user_id, created_at DESC);
+
+-- chat_messages: ensure created_at + index
+ALTER TABLE IF EXISTS chat_messages
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now();
+CREATE INDEX IF NOT EXISTS ix_chat_messages_session_time ON chat_messages(session_id, created_at ASC);

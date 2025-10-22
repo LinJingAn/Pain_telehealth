@@ -1,7 +1,8 @@
 from sqlalchemy import create_engine, MetaData, Table, Column, Integer, BigInteger, Text, ForeignKey, TIMESTAMP, Date, Boolean, DECIMAL
-from sqlalchemy.dialects.postgresql import VARCHAR, JSONB
+from sqlalchemy.dialects.postgresql import VARCHAR, JSONB, UUID
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import text
+import sqlalchemy as sa
 from app.core.config import settings
 from pgvector.sqlalchemy import Vector
 from datetime import datetime
@@ -32,6 +33,12 @@ treatment_cards = Table('treatment_cards', metadata,
     Column('metas_smart', Text),
 )
 
+users = Table('users', metadata,
+    Column('user_id', UUID(as_uuid=False), primary_key=True, server_default=sa.text("gen_random_uuid()")),
+    Column('email', Text, unique=True, nullable=False),
+    Column('created_at', TIMESTAMP, server_default=sa.func.now())
+)
+
 clinical_kb = Table('clinical_kb', metadata,
     Column('id', BigInteger, primary_key=True),
     Column('title', Text),
@@ -45,10 +52,12 @@ clinical_kb = Table('clinical_kb', metadata,
 
 chat_sessions = Table('chat_sessions', metadata,
     Column('id', BigInteger, primary_key=True),
-    Column('created_at', TIMESTAMP, default=datetime.utcnow),
+    Column('created_at', TIMESTAMP, server_default=sa.func.now()),
     Column('patient_name', Text),
     Column('mvi_score', Integer, default=0),
-    Column('red_flags', JSONB, default={})
+    Column('red_flags', JSONB, default={}),
+    Column('user_id', UUID(as_uuid=False), ForeignKey('users.user_id', ondelete='CASCADE')),
+    Column('session_state', JSONB, server_default=sa.text("'{}'::jsonb"))
 )
 
 chat_messages = Table('chat_messages', metadata,
@@ -57,6 +66,7 @@ chat_messages = Table('chat_messages', metadata,
     Column('ts', TIMESTAMP, default=datetime.utcnow),
     Column('role', Text),
     Column('content', Text),
+    Column('created_at', TIMESTAMP, server_default=sa.func.now())
 )
 
 narratives = Table('narratives', metadata,
@@ -132,3 +142,30 @@ mcr_mappings = Table('mcr_mappings', metadata,
     Column('extracted_signals', JSONB, default={}),
     Column('created_at', TIMESTAMP, default=datetime.utcnow)
 )
+
+def upsert_user_by_email(db, email: str) -> str:
+    """
+    Get or create a user by email. Returns user_id as string.
+    """
+    email_n = email.strip().lower()
+    row = db.execute(sa.text("SELECT user_id FROM users WHERE email=:e"), {"e": email_n}).mappings().first()
+    if row:
+        return row["user_id"]
+    row = db.execute(sa.text("INSERT INTO users(email) VALUES(:e) RETURNING user_id"), {"e": email_n}).mappings().first()
+    db.commit()
+    return row["user_id"]
+
+def get_or_create_session_for_user(db, user_id: str) -> str:
+    """
+    Get the most recent session for a user or create a new one. Returns session id as string.
+    """
+    s = db.execute(sa.text("""
+      SELECT id FROM chat_sessions WHERE user_id=:u ORDER BY created_at DESC LIMIT 1
+    """), {"u": user_id}).mappings().first()
+    if s:
+        return s["id"]
+    s = db.execute(sa.text("""
+      INSERT INTO chat_sessions(user_id) VALUES(:u) RETURNING id
+    """), {"u": user_id}).mappings().first()
+    db.commit()
+    return s["id"]
