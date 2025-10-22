@@ -2,6 +2,8 @@ const LOCAL_STORAGE_KEYS = {
   USER_MEMORY: 'userMemory',
   IS_EXPANDED: 'isExpanded',
   USER_PREFERENCES: 'userPreferences',
+  USER_EMAIL: 'userEmail',
+  USER_ID: 'userId',
 } as const;
 
 const SESSION_STORAGE_KEYS = {
@@ -61,6 +63,40 @@ export const persistentStorage = {
       return data ? JSON.parse(data) : null;
     } catch (error) {
       console.error('Failed to load user preferences:', error);
+      return null;
+    }
+  },
+
+  setUserEmail: (email: string): void => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEYS.USER_EMAIL, email);
+    } catch (error) {
+      console.error('Failed to save user email:', error);
+    }
+  },
+
+  getUserEmail: (): string | null => {
+    try {
+      return localStorage.getItem(LOCAL_STORAGE_KEYS.USER_EMAIL);
+    } catch (error) {
+      console.error('Failed to load user email:', error);
+      return null;
+    }
+  },
+
+  setUserId: (userId: string): void => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEYS.USER_ID, userId);
+    } catch (error) {
+      console.error('Failed to save user ID:', error);
+    }
+  },
+
+  getUserId: (): string | null => {
+    try {
+      return localStorage.getItem(LOCAL_STORAGE_KEYS.USER_ID);
+    } catch (error) {
+      console.error('Failed to load user ID:', error);
       return null;
     }
   },

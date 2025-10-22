@@ -1,13 +1,18 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import Image from "next/image";
 
-import { startSession, sendMessageToBackend } from "../lib/api";
+import { startSessionByEmail, getHistoryByEmail, sendMessageToBackend } from "../lib/api";
 import { persistentStorage, sessionStorage } from "../lib/storage";
+import Notification from "../components/Notification";
+import ChatHeader from "../components/ChatHeader";
+import ChatMessage from "../components/ChatMessage";
+import EmailInput from "../components/EmailInput";
+import TypingIndicator from "../components/TypingIndicator";
+import LoadingScreen from "../components/LoadingScreen";
 import "../styles/chat.css";
 
-interface ChatMessage {
+interface ChatMessageType {
   sender: "user" | "bot";
   text: string;
   timestamp: Date;
@@ -17,35 +22,79 @@ interface UserMemory {
   [key: string]: any;
 }
 
+interface NotificationType {
+  message: string;
+  type: 'success' | 'error' | 'info';
+}
+
 export default function Home() {
   const [message, setMessage] = useState<string>("");
-  const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
+  const [email, setEmail] = useState<string>("");
+  const [isEmailRegistered, setIsEmailRegistered] = useState<boolean>(false);
+  const [chatLog, setChatLog] = useState<ChatMessageType[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [botTypingText, setBotTypingText] = useState<string>("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [userMemory, setUserMemory] = useState<UserMemory>({});
   const [sessionId, setSessionId] = useState<number | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
+  const [notification, setNotification] = useState<NotificationType | null>(null);
 
   const [shouldShowWelcome, setShouldShowWelcome] = useState<boolean>(false);
+
+  const showNotification = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    setNotification({ message, type });
+  };
+
+  useEffect(() => {
+    if (notification) {
+      const timer = setTimeout(() => {
+        setNotification(null);
+      }, 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [notification]);
 
   useEffect(() => {
     async function initSession() {
       try {
-        const savedChat = sessionStorage.getChatLog();
+        const savedEmail = persistentStorage.getUserEmail();
+        const savedUserId = persistentStorage.getUserId();
         const savedSessionId = sessionStorage.getSessionId();
+        const savedChat = sessionStorage.getChatLog();
         
-        if (savedSessionId !== null && savedChat && savedChat.length > 0) {
+        if (savedEmail && savedUserId && savedSessionId) {
+          setEmail(savedEmail);
+          setUserId(savedUserId);
           setSessionId(savedSessionId);
-          setShouldShowWelcome(false);
+          setIsEmailRegistered(true);
+          
+          if (savedChat && savedChat.length > 0) {
+            setShouldShowWelcome(false);
+            welcomeShownRef.current = true;
+          } else {
+            const historyData = await getHistoryByEmail(savedEmail);
+            if (historyData.messages && historyData.messages.length > 0) {
+              const formattedHistory = historyData.messages.map((msg: any) => ({
+                sender: msg.role === 'user' ? 'user' : 'bot',
+                text: msg.text,
+                timestamp: new Date(msg.created_at)
+              }));
+              setChatLog(formattedHistory);
+              setShouldShowWelcome(false);
+              welcomeShownRef.current = true;
+            } else {
+              setShouldShowWelcome(true);
+            }
+          }
         } else {
-          const res = await startSession(userMemory.name || "User");
-          setSessionId(res.session_id);
+          setIsEmailRegistered(false);
           setShouldShowWelcome(true);
         }
       } catch (e) {
-        console.log("Failed to start chat session", e);
+        console.log("Failed to initialize session", e);
       } finally {
         setTimeout(() => {
           setIsInitializing(false);
@@ -96,6 +145,7 @@ export default function Home() {
   const botReplyAddedRef = useRef<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const welcomeShownRef = useRef<boolean>(false);
 
   const isScrolledUpRef = useRef<boolean>(false);
 
@@ -227,7 +277,8 @@ export default function Home() {
 
   useEffect(() => {
     async function showWelcome() {
-      if (shouldShowWelcome && !isInitializing) {
+      if (shouldShowWelcome && !isInitializing && !welcomeShownRef.current && chatLog.length === 0) {
+        welcomeShownRef.current = true;
         setLoading(true);
         botReplyAddedRef.current = false;
         
@@ -239,7 +290,7 @@ export default function Home() {
       }
     }
     showWelcome();
-  }, [shouldShowWelcome, isInitializing, typeEffect]);
+  }, [shouldShowWelcome, isInitializing, typeEffect, chatLog.length]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event?.target?.files?.[0] ?? null;
@@ -263,6 +314,46 @@ export default function Home() {
     setSelectedFile(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
+    }
+  };
+
+  const handleEmailSubmit = async () => {
+    if (!email.trim() || !email.includes('@')) {
+      showNotification('Por favor, insira um endereço de e-mail válido', 'error');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const sessionData = await startSessionByEmail(email.trim());
+      
+      persistentStorage.setUserEmail(email.trim());
+      persistentStorage.setUserId(sessionData.user_id);
+      sessionStorage.setSessionId(sessionData.session_id);
+      
+      setUserId(sessionData.user_id);
+      setSessionId(sessionData.session_id);
+      setIsEmailRegistered(true);
+      
+      const historyData = await getHistoryByEmail(email.trim());
+      if (historyData.messages && historyData.messages.length > 0) {
+        const formattedHistory = historyData.messages.map((msg: any) => ({
+          sender: msg.role === 'user' ? 'user' : 'bot',
+          text: msg.text,
+          timestamp: new Date(msg.created_at)
+        }));
+        setChatLog(formattedHistory);
+        showNotification('Bem-vindo de volta! Histórico de chat carregado.', 'success');
+        setShouldShowWelcome(false);
+      } else {
+        showNotification('Sessão iniciada com sucesso!', 'success');
+        setShouldShowWelcome(true);
+      }
+    } catch (error) {
+      console.error('Failed to register email:', error);
+      showNotification('Falha ao iniciar a sessão. Por favor, tente novamente.', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -297,27 +388,7 @@ export default function Home() {
   }, [message, loading, sessionId, typeEffect]);
 
   if (isInitializing) {
-    return (
-      <div className="h-screen w-full flex flex-col items-center justify-center bg-white">
-        <div className="flex flex-col items-center gap-6">
-          <div className="relative">
-            <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#FF2D44] border-r-[#FF2D44] animate-spin" style={{ width: '112px', height: '112px' }}></div>
-            <div className="bg-white rounded-full p-4 shadow-lg relative z-10">
-              <Image 
-                src="/images/logo.png" 
-                alt="Pain Telehealth" 
-                width={80} 
-                height={80}
-                priority
-              />
-            </div>
-          </div>
-          
-          <h1 className="text-2xl font-semibold text-gray-800">Pain Telehealth</h1>
-          <p className="text-gray-500 text-sm">Carregando seu assistente de telesaúde...</p>
-        </div>
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   return (
@@ -326,34 +397,21 @@ export default function Home() {
         isExpanded ? 'w-full' : ''
       }`}
     >
-      <div className="flex items-center justify-between px-4 py-3 border-b bg-[#FF2D44] border-gray-300 shadow-sm">
+      <ChatHeader 
+        onClose={() => {
+          if (window.parent !== window) {
+            window.parent.postMessage({ type: 'PTC_CLOSE' }, '*');
+          }
+        }}
+      />
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="bg-white rounded-full p-1">
-              <Image src="/images/logo.png" alt="Pain Telehealth" width={40} height={40} />
-            </div>
-            <div>
-              <h1 className="text-lg font-semibold text-white">Pain Telehealth</h1>
-              <p className="text-xs text-white">A equipe também pode ajudar</p>
-            </div>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => {
-              if (window.parent !== window) {
-                window.parent.postMessage({ type: 'PTC_CLOSE' }, '*');
-              }
-            }}
-            aria-label="Close chat"
-            className="p-2 rounded-lg transition-all hover:bg-red-600 text-white"
-            title="Close chat"
-          >
-            <span className="text-xl">✕</span>
-          </button>
-        </div>
-      </div>
+      {notification && (
+        <Notification
+          message={notification.message}
+          type={notification.type}
+          onClose={() => setNotification(null)}
+        />
+      )}
 
       <div
         ref={chatBoxRef}
@@ -370,130 +428,106 @@ export default function Home() {
           </div>
         )}
         {chatLog.map((msg, index) => (
-          <div
+          <ChatMessage
             key={index}
-            className={`flex flex-col max-w-[90%] sm:max-w-[75%] text-sm sm:text-base ${
-              msg.sender === "user"
-                ? "ml-auto items-end"
-                : "mr-auto items-start"
-            }`}
-          >
-            <div
-              className={`px-4 py-2 sm:px-5 sm:py-3 rounded-2xl break-words whitespace-pre-wrap shadow-sm ${
-                msg.sender === "user"
-                  ? "text-white"
-                  : "bg-gray-100 text-gray-800"
-              }`}
-              style={msg.sender === "user" ? { backgroundColor: '#FF2D44' } : {}}
-            >
-              {msg.text}
-            </div>
-            <span className="text-xs opacity-50 mt-1 text-gray-500">
-              {new Date(msg.timestamp).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </span>
-          </div>
+            sender={msg.sender}
+            text={msg.text}
+            timestamp={msg.timestamp}
+          />
         ))}
 
-        {loading && botTypingText && (
-          <div className="flex flex-col max-w-[90%] sm:max-w-[75%] mr-auto items-start text-sm sm:text-base">
-            <div className="px-4 py-2 sm:px-5 sm:py-3 rounded-2xl italic break-words whitespace-pre-wrap shadow-sm bg-gray-100 text-gray-800">
-              {botTypingText}
-              <span className="blinking-cursor text-[#FF2D44]">|</span>
-            </div>
-          </div>
-        )}
-
-        {loading && !botTypingText && (
-          <div className="flex items-center justify-start text-[#FF2D44] text-xs sm:text-sm animate-pulse ml-2">
-            <div className="w-2 h-2 bg-[#FF2D44] rounded-full animate-bounce-dot animation-delay-0"></div>
-            <div className="w-2 h-2 bg-[#FF2D44] rounded-full ml-1 animate-bounce-dot animation-delay-100"></div>
-            <div className="w-2 h-2 bg-[#FF2D44] rounded-full ml-1 animate-bounce-dot animation-delay-200"></div>
-            <span className="ml-2">Pensando...</span>
-          </div>
-        )}
+        {loading && <TypingIndicator text={botTypingText} />}
       </div>
 
       <div className="flex items-center gap-2 px-4 py-3 border-t bg-white border-gray-300 shadow-sm">
+        {!isEmailRegistered ? (
+          <EmailInput
+            email={email}
+            loading={loading}
+            onChange={setEmail}
+            onSubmit={handleEmailSubmit}
+          />
+        ) : (
+          // Normal chat input for registered users
+          <>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              style={{ display: "none" }}
+              accept="image/*, application/pdf, .txt, audio/*, video/*"
+            />
 
-        <input
-          type="file"
-          ref={fileInputRef}
-          onChange={handleFileChange}
-          style={{ display: "none" }}
-          accept="image/*, application/pdf, .txt, audio/*, video/*"
-        />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={loading}
+              aria-label="Attach file"
+              className="flex-shrink-0 p-2 rounded-lg transition-all hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+              </svg>
+            </button>
 
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          disabled={loading}
-          aria-label="Attach file"
-          className="flex-shrink-0 p-2 rounded-lg transition-all hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-          </svg>
-        </button>
+            <button
+              onClick={() => {}}
+              disabled={loading}
+              aria-label="Emoji picker"
+              className="flex-shrink-0 p-2 rounded-lg transition-all hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+                <line x1="9" y1="9" x2="9.01" y2="9"/>
+                <line x1="15" y1="9" x2="15.01" y2="9"/>
+              </svg>
+            </button>
 
-        <button
-          onClick={() => {}}
-          disabled={loading}
-          aria-label="Emoji picker"
-          className="flex-shrink-0 p-2 rounded-lg transition-all hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10"/>
-            <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
-            <line x1="9" y1="9" x2="9.01" y2="9"/>
-            <line x1="15" y1="9" x2="15.01" y2="9"/>
-          </svg>
-        </button>
-
-        <textarea
-          ref={textareaRef}
-          value={message}
-          placeholder="Digite sua mensagem..."
-          onChange={handleTextareaChange}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              if (!loading && (message.trim() || selectedFile)) {
-                void sendMessage();
-                if (textareaRef.current) {
-                  textareaRef.current.style.height = 'auto';
+            <textarea
+              ref={textareaRef}
+              value={message}
+              placeholder="Digite sua mensagem..."
+              onChange={handleTextareaChange}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  if (!loading && (message.trim() || selectedFile)) {
+                    void sendMessage();
+                    if (textareaRef.current) {
+                      textareaRef.current.style.height = 'auto';
+                    }
+                  }
                 }
-              }
-            }
-          }}
-          disabled={loading}
-          aria-label="Type your message"
-          rows={1}
-          className="flex-1 px-3 py-2 rounded-lg border-none focus:outline-none focus:ring-0 placeholder-gray-400 text-sm resize-none max-h-32 overflow-y-auto bg-gray-100 text-gray-900 focus:bg-red-200 disabled:opacity-100 disabled:cursor-not-allowed transition-all duration-200"
-          style={{ minHeight: '40px' }}
-        />
+              }}
+              disabled={loading}
+              aria-label="Type your message"
+              rows={1}
+              className="flex-1 px-3 py-2 rounded-lg border-none focus:outline-none focus:ring-0 placeholder-gray-400 text-sm resize-none max-h-32 overflow-y-auto bg-gray-100 text-gray-900 focus:bg-red-200 disabled:opacity-100 disabled:cursor-not-allowed transition-all duration-200"
+              style={{ minHeight: '40px' }}
+            />
 
-        <button
-          onClick={loading ? stopTyping : () => void sendMessage()}
-          disabled={(!message.trim() && !selectedFile && !loading)}
-          aria-label={loading ? "Stop generating response" : "Send message"}
-          className={`flex-shrink-0 p-2 rounded-full transition-all transform active:scale-95 ${
-            loading
-              ? "bg-red-500 hover:bg-red-600"
-              : "bg-[#FF2D44] hover:bg-[#FF2D44] text-white"
-          } disabled:opacity-40 disabled:cursor-not-allowed text-white`}
-        >
-          {loading ? (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="6" y="6" width="12" height="12"/>
-            </svg>
-          ) : (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
-            </svg>
-          )}
-        </button>
+            <button
+              onClick={loading ? stopTyping : () => void sendMessage()}
+              disabled={(!message.trim() && !selectedFile && !loading)}
+              aria-label={loading ? "Stop generating response" : "Send message"}
+              className={`flex-shrink-0 p-2 rounded-full transition-all transform active:scale-95 ${
+                loading
+                  ? "bg-red-500 hover:bg-red-600"
+                  : "bg-[#FF2D44] hover:bg-[#FF2D44] text-white"
+              } disabled:opacity-40 disabled:cursor-not-allowed text-white`}
+            >
+              {loading ? (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="6" y="6" width="12" height="12"/>
+                </svg>
+              ) : (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                </svg>
+              )}
+            </button>
+          </>
+        )}
       </div>
 
       {selectedFile && (
