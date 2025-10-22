@@ -99,3 +99,22 @@ body.dark-mode .custom-scrollbar {
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-5px); }
 }
+
+@keyframes slideDownFromTop {
+    0% {
+        opacity: 0;
+        transform: translateX(0%) translateY(-120px);
+    }
+    60% {
+        opacity: 1;
+        transform: translateX(0%) translateY(8px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0%) translateY(0);
+    }
+}
+
+.animate-slide-down-from-top {
+    animation: slideDownFromTop 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
