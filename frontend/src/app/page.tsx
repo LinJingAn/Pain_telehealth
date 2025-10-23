@@ -282,7 +282,16 @@ export default function Home() {
         setLoading(true);
         botReplyAddedRef.current = false;
         
-        const welcomeText = "Olá! Estou aqui para ajudar com questões sobre dor crônica e fornecer orientações gerais. Sobre o que você gostaria de saber?";
+        // Different message based on email registration status
+        let welcomeText;
+        if (!isEmailRegistered) {
+          // Before email submission - ask for email
+          welcomeText = "Por favor, insira seu e-mail.";
+        } else {
+          // After email submission - show welcome message
+          welcomeText = "Olá! 👋 Sou o assistente de saúde da Pain Telehealth, especializado em ajudar pessoas com dor crônica.\n\nPosso te ajudar a entender melhor sua dor, encontrar estratégias de alívio e criar um plano personalizado de autocuidado.\n\nComo posso te ajudar hoje?";
+        }
+        
         await typeEffect(welcomeText);
         
         setLoading(false);
@@ -290,7 +299,7 @@ export default function Home() {
       }
     }
     showWelcome();
-  }, [shouldShowWelcome, isInitializing, typeEffect, chatLog.length]);
+  }, [shouldShowWelcome, isInitializing, typeEffect, chatLog.length, isEmailRegistered]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event?.target?.files?.[0] ?? null;
@@ -333,6 +342,11 @@ export default function Home() {
       
       setUserId(sessionData.user_id);
       setSessionId(sessionData.session_id);
+      
+      // Clear the "Por favor, insira seu e-mail" message
+      setChatLog([]);
+      welcomeShownRef.current = false;
+      
       setIsEmailRegistered(true);
       
       const historyData = await getHistoryByEmail(email.trim());
@@ -345,7 +359,9 @@ export default function Home() {
         setChatLog(formattedHistory);
         showNotification('Bem-vindo de volta! Histórico de chat carregado.', 'success');
         setShouldShowWelcome(false);
+        welcomeShownRef.current = true;
       } else {
+        // New user - show welcome message
         showNotification('Sessão iniciada com sucesso!', 'success');
         setShouldShowWelcome(true);
       }
@@ -360,9 +376,10 @@ export default function Home() {
   const sendMessage = useCallback(async (): Promise<void> => {
     if ((!message.trim() && !selectedFile) || loading) return;
 
+    const userMessage = message.trim();
     setChatLog((prev) => [
       ...prev,
-      { sender: "user", text: message.trim(), timestamp: new Date() },
+      { sender: "user", text: userMessage, timestamp: new Date() },
     ]);
     setLoading(true);
     setMessage("");
@@ -372,8 +389,17 @@ export default function Home() {
 
     try {
       if (!sessionId) throw new Error("Session not initialized.");
-      const res = await sendMessageToBackend(sessionId, message.trim());
-      const replyText = res.assistant || "No response from backend.";
+      
+      // Call backend API - returns { response, session_id, action? }
+      const res = await sendMessageToBackend(sessionId, userMessage);
+      const replyText = res.response || "No response from backend.";
+      
+      // Handle special actions if present
+      if (res.action) {
+        console.log('Action received:', res.action);
+        // TODO: Handle actions like 'open_pain_profile', 'emergency', etc.
+      }
+      
       if (!signal.aborted) await typeEffect(replyText);
     } catch (err: any) {
       setChatLog((prev) => [
