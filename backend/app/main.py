@@ -84,17 +84,23 @@ async def log_requests(request: Request, call_next):
 
 
 # ============================================================================
-# CORS Middleware
+# CORS Middleware (handled by FastAPI)
 # ============================================================================
 
-if settings.environment.lower() in ("local", "development"):
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+# Allow only trusted frontend origins
+origins = [
+    "https://pain-telehealth.vercel.app",
+    "https://pain-telehealth-chat.duckdns.org",
+    "http://localhost:3000",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 # ============================================================================
@@ -177,4 +183,3 @@ if __name__ == "__main__":
         port=8000,
         reload=settings.debug
     )
-
