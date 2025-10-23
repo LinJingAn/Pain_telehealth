@@ -1,53 +1,76 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field
-from dotenv import load_dotenv
+"""
+Pain Telehealth - Clean Configuration
+OpenAI + Supabase/PostgreSQL + LangChain
+"""
+from pydantic_settings import BaseSettings
+from pydantic import field_validator
+from typing import Optional, Union
 
-load_dotenv()
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", case_sensitive=False)
+    """Application settings - all from environment variables"""
+    
+    # ========== Application ==========
+    app_name: str = "Pain Telehealth"
+    app_version: str = "2.0.0"
+    environment: str = "development"
+    debug: bool = True
+    
+    # ========== Database (Supabase PostgreSQL) ==========
+    database_url: str
+    # Supabase connection string format:
+    # postgresql://postgres:[password]@[project-ref].supabase.co:5432/postgres
+    # Get from: https://app.supabase.com/project/_/settings/database
+    
+    # ========== Supabase (Required for Auth) ==========
+    supabase_url: str  # https://[project-ref].supabase.co
+    supabase_key: str  # anon key for client-side, service_role for server-side
+    supabase_service_role_key: Optional[str] = None  # Service role key for admin operations
+    
+    # ========== OpenAI ==========
+    openai_api_key: str
+    openai_model: str = "gpt-4o-mini"  # Chat model
+    openai_embed_model: str = "text-embedding-3-small"  # Embeddings
+    openai_temperature: float = 0.7
+    openai_max_tokens: int = 500  # Keep responses concise
+    
+    # ========== Vector Store ==========
+    vector_dimension: int = 1536  # OpenAI text-embedding-3-small dimension
+    vector_collection_name: str = "clinical_knowledge"
+    
+    # ========== Text Chunking ==========
+    chunk_size: int = 500  # Target characters per chunk
+    chunk_overlap: int = 50  # Overlap between chunks
+    
+    # ========== Conversation Settings ==========
+    max_conversation_history: int = 10  # Last N messages to remember
+    response_language: str = "pt"  # Portuguese by default
+    
+    # ========== Safety & Ethics ==========
+    enable_safety_filter: bool = True
+    enable_ethical_disclaimer: bool = True
+    
+    # ========== CORS ==========
+    cors_origins: Union[list[str], str] = [
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3000",
+    ]
+    
+    @field_validator('cors_origins', mode='before')
+    @classmethod
+    def parse_cors_origins(cls, v):
+        """Parse CORS origins from comma-separated string or list"""
+        if isinstance(v, str):
+            # Split by comma and strip whitespace
+            return [origin.strip() for origin in v.split(',') if origin.strip()]
+        return v
+    
+    class Config:
+        env_file = ".env"
+        case_sensitive = False
 
-    # App settings
-    app_name: str = Field(default="Pain Telehealth AI Backend", alias="APP_NAME")
-    app_env: str = Field(default="dev", alias="APP_ENV")
-    app_port: int = Field(default=8000, alias="APP_PORT")
 
-    # CORS settings
-    cors_allowed_origins: str = Field(default="http://localhost:3000", alias="CORS_ALLOWED_ORIGINS")
-
-    # Database settings
-    db_host: str = Field(default="localhost", alias="DB_HOST")
-    db_port: int = Field(default=5432, alias="DB_PORT")
-    db_name: str = Field(default="telehealth_ai", alias="DB_NAME")
-    db_user: str = Field(default="postgres", alias="DB_USER")
-    db_pass: str = Field(default="1234", alias="DB_PASS")
-    vector_dim: int = Field(default=1024, alias="VECTOR_DIM")
-
-    # AI/LLM settings
-    google_api_key: str = Field(default="", alias="GOOGLE_API_KEY")
-    gemini_model: str = Field(default="gemini-1.5-flash", alias="GEMINI_MODEL")
-    gemini_embed_model: str = Field(default="text-embedding-004", alias="GEMINI_EMBED_MODEL")
-
-    # Processing settings
-    chunk_size: int = Field(default=1200, alias="CHUNK_SIZE")
-    chunk_overlap: int = Field(default=200, alias="CHUNK_OVERLAP")
-
-    # Auth settings
-    auth_demo_user: str = Field(default="admin", alias="AUTH_DEMO_USER")
-    auth_demo_pass: str = Field(default="changeme", alias="AUTH_DEMO_PASS")
-    jwt_secret: str = Field(default="supersecretjwt", alias="JWT_SECRET")
-    jwt_expire_minutes: int = Field(default=60, alias="JWT_EXPIRE_MINUTES")
-
-    # Content filtering
-    negative_keywords: str = Field(default="", alias="NEGATIVE_KEYWORDS")
-    disclaimer: str = Field(default="As informações acima são educativas e não substituem a avaliação médica.", alias="DISCLAIMER")
-
-    @property
-    def negative_keywords_list(self):
-        return [w.strip().lower() for w in self.negative_keywords.split(',') if w.strip()]
-
-    @property
-    def database_url(self) -> str:
-        return f"postgresql+psycopg2://{self.db_user}:{self.db_pass}@{self.db_host}:{self.db_port}/{self.db_name}"
-
+# Global settings instance
 settings = Settings()
+

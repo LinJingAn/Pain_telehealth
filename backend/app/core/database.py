@@ -1,171 +1,364 @@
-from sqlalchemy import create_engine, MetaData, Table, Column, Integer, BigInteger, Text, ForeignKey, TIMESTAMP, Date, Boolean, DECIMAL
-from sqlalchemy.dialects.postgresql import VARCHAR, JSONB, UUID
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy import text
-import sqlalchemy as sa
-from app.core.config import settings
-from pgvector.sqlalchemy import Vector
+"""
+Pain Telehealth - Database Layer (Supabase)
+All database operations using Supabase Python client
+"""
+from typing import Optional, Dict, Any, List
 from datetime import datetime
+import json
 
-engine = create_engine(settings.database_url, pool_pre_ping=True)
-SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
-metadata = MetaData()
+from app.core.supabase_client import get_supabase_client, get_supabase_admin_client
 
-def ensure_vector_extension(engine):
-    """Ensure PostgreSQL vector extension is installed"""
+
+# ============================================================================
+# Database Client
+# ============================================================================
+
+def get_db():
+    """
+    Get Supabase client for database operations.
+    This is a dependency injection function for FastAPI.
+    """
+    return get_supabase_client()
+
+
+def get_admin_db():
+    """
+    Get Supabase admin client for privileged operations.
+    Use with caution - has full database access.
+    """
+    return get_supabase_admin_client()
+
+
+# ============================================================================
+# User Operations
+# ============================================================================
+
+def get_or_create_user(db, email: str) -> str:
+    """
+    Get or create user by email.
+    
+    Note: This uses Supabase Auth, not the users table directly.
+    See supabase_client.py for implementation.
+    
+    Args:
+        db: Supabase client (not used, kept for compatibility)
+        email: User email address
+        
+    Returns:
+        User ID (UUID as string)
+    """
+    from app.core.supabase_client import get_or_create_user_by_email
+    return get_or_create_user_by_email(email)
+
+
+# ============================================================================
+# Session Operations
+# ============================================================================
+
+def get_or_create_session(db, user_id: str) -> int:
+    """
+    Get or create chat session for user.
+    Returns the latest session or creates a new one.
+    
+    Args:
+        db: Supabase client (not used, kept for compatibility)
+        user_id: User ID (UUID)
+        
+    Returns:
+        Session ID (integer)
+    """
+    supabase = get_supabase_client()
+    
+    # Try to get latest session for user
+    result = supabase.table('chat_sessions') \
+        .select('session_id') \
+        .eq('user_id', user_id) \
+        .order('created_at', desc=True) \
+        .limit(1) \
+        .execute()
+    
+    if result.data and len(result.data) > 0:
+        return result.data[0]['session_id']
+    
+    # Create new session
+    new_session = supabase.table('chat_sessions') \
+        .insert({
+            'user_id': user_id,
+            'conversation_state': {}
+        }) \
+        .execute()
+    
+    return new_session.data[0]['session_id']
+
+
+def get_conversation_state(db, session_id: int) -> Dict[str, Any]:
+    """
+    Get conversation state for a session.
+    
+    Args:
+        db: Supabase client (not used, kept for compatibility)
+        session_id: Session ID
+        
+    Returns:
+        Conversation state dictionary
+    """
+    supabase = get_supabase_client()
+    
+    result = supabase.table('chat_sessions') \
+        .select('conversation_state') \
+        .eq('session_id', session_id) \
+        .single() \
+        .execute()
+    
+    if result.data:
+        state = result.data.get('conversation_state', {})
+        # Ensure state is a dict
+        if isinstance(state, str):
+            state = json.loads(state)
+        return state or {}
+    
+    return {}
+
+
+def update_conversation_state(db, session_id: int, state: Dict[str, Any]) -> None:
+    """
+    Update conversation state for a session.
+    
+    Args:
+        db: Supabase client (not used, kept for compatibility)
+        session_id: Session ID
+        state: New conversation state
+    """
+    supabase = get_supabase_client()
+    
+    supabase.table('chat_sessions') \
+        .update({
+            'conversation_state': state,
+            'updated_at': datetime.utcnow().isoformat()
+        }) \
+        .eq('session_id', session_id) \
+        .execute()
+
+
+# ============================================================================
+# Message Operations
+# ============================================================================
+
+def save_message(
+    db,
+    session_id: int,
+    role: str,
+    content: str,
+    metadata: Optional[Dict[str, Any]] = None
+) -> int:
+    """
+    Save a chat message.
+    
+    Args:
+        db: Supabase client (not used, kept for compatibility)
+        session_id: Session ID
+        role: Message role ('user' or 'assistant')
+        content: Message content
+        metadata: Optional metadata
+        
+    Returns:
+        Message ID
+    """
+    supabase = get_supabase_client()
+    
+    result = supabase.table('chat_messages') \
+        .insert({
+            'session_id': session_id,
+            'role': role,
+            'content': content,
+            'metadata': metadata or {}
+        }) \
+        .execute()
+    
+    return result.data[0]['message_id']
+
+
+def get_conversation_history(
+    db,
+    session_id: int,
+    limit: int = 20
+) -> List[Dict[str, Any]]:
+    """
+    Get conversation history for a session.
+    
+    Args:
+        db: Supabase client (not used, kept for compatibility)
+        session_id: Session ID
+        limit: Maximum number of messages to return
+        
+    Returns:
+        List of messages (oldest first)
+    """
+    supabase = get_supabase_client()
+    
+    result = supabase.table('chat_messages') \
+        .select('role, content, created_at, metadata') \
+        .eq('session_id', session_id) \
+        .order('created_at', desc=False) \
+        .limit(limit) \
+        .execute()
+    
+    return result.data if result.data else []
+
+
+# ============================================================================
+# Admin Operations (for debugging/monitoring)
+# ============================================================================
+
+def get_session_info(session_id: int) -> Optional[Dict[str, Any]]:
+    """
+    Get full session information (admin only).
+    
+    Args:
+        session_id: Session ID
+        
+    Returns:
+        Session info or None
+    """
+    supabase = get_supabase_admin_client()
+    
+    result = supabase.table('chat_sessions') \
+        .select('*') \
+        .eq('session_id', session_id) \
+        .single() \
+        .execute()
+    
+    return result.data if result.data else None
+
+
+def get_user_sessions(user_id: str) -> List[Dict[str, Any]]:
+    """
+    Get all sessions for a user (admin only).
+    
+    Args:
+        user_id: User ID (UUID)
+        
+    Returns:
+        List of sessions
+    """
+    supabase = get_supabase_admin_client()
+    
+    result = supabase.table('chat_sessions') \
+        .select('*') \
+        .eq('user_id', user_id) \
+        .order('created_at', desc=True) \
+        .execute()
+    
+    return result.data if result.data else []
+
+
+def delete_session(session_id: int) -> bool:
+    """
+    Delete a session and all its messages (admin only).
+    
+    Args:
+        session_id: Session ID
+        
+    Returns:
+        True if successful
+    """
+    supabase = get_supabase_admin_client()
+    
+    # Delete messages first (cascade should handle this, but being explicit)
+    supabase.table('chat_messages') \
+        .delete() \
+        .eq('session_id', session_id) \
+        .execute()
+    
+    # Delete session
+    supabase.table('chat_sessions') \
+        .delete() \
+        .eq('session_id', session_id) \
+        .execute()
+    
+    return True
+
+
+# ============================================================================
+# Legacy Compatibility (for existing code)
+# ============================================================================
+
+# These are kept for backward compatibility with existing code
+# that expects SQLAlchemy session objects
+
+class SupabaseSessionWrapper:
+    """
+    Wrapper to make Supabase client compatible with SQLAlchemy-style code.
+    This allows gradual migration of existing code.
+    """
+    
+    def __init__(self):
+        self.client = get_supabase_client()
+    
+    def execute(self, *args, **kwargs):
+        """Compatibility method - not used with Supabase"""
+        raise NotImplementedError("Use Supabase client methods directly")
+    
+    def commit(self):
+        """Compatibility method - Supabase auto-commits"""
+        pass
+    
+    def rollback(self):
+        """Compatibility method - not supported in Supabase client"""
+        pass
+    
+    def close(self):
+        """Compatibility method - Supabase client is stateless"""
+        pass
+
+
+# ============================================================================
+# Database Initialization
+# ============================================================================
+
+def init_database():
+    """
+    Initialize database schema in Supabase.
+    
+    Note: Supabase schema should be created via SQL migrations or dashboard.
+    This function is kept for compatibility but does nothing.
+    """
+    print("Database initialization skipped - use Supabase dashboard or SQL migrations")
+    print("Schema file: sql/schema.sql")
+
+
+def check_database_connection() -> bool:
+    """
+    Check if Supabase connection is working.
+    
+    Returns:
+        True if connection is successful
+    """
     try:
-        with engine.connect() as conn:
-            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-            conn.commit()
+        supabase = get_supabase_client()
+        # Try a simple query
+        result = supabase.table('chat_sessions').select('session_id').limit(1).execute()
+        return True
     except Exception as e:
-        print(f"Warning: Could not ensure vector extension: {e}")
+        print(f"Database connection error: {e}")
+        return False
 
-treatment_cards = Table('treatment_cards', metadata,
-    Column('id', Integer, primary_key=True),
-    Column('card_id', VARCHAR(64)),
-    Column('tratamento', Text),
-    Column('foco', Text),
-    Column('gatilho_primario', Text),
-    Column('instrucao_a', Text),
-    Column('pergunta_guia_a', Text),
-    Column('instrucao_b', Text),
-    Column('pergunta_guia_b', Text),
-    Column('metas_smart', Text),
-)
 
-users = Table('users', metadata,
-    Column('user_id', UUID(as_uuid=False), primary_key=True, server_default=sa.text("gen_random_uuid()")),
-    Column('email', Text, unique=True, nullable=False),
-    Column('created_at', TIMESTAMP, server_default=sa.func.now())
-)
+# ============================================================================
+# Export commonly used functions
+# ============================================================================
 
-clinical_kb = Table('clinical_kb', metadata,
-    Column('id', BigInteger, primary_key=True),
-    Column('title', Text),
-    Column('source_path', Text),
-    Column('page_no', Integer),
-    Column('chunk_index', Integer),
-    Column('content', Text),
-    Column('embedding', Vector(settings.vector_dim)),
-    Column('meta', JSONB, default={})
-)
-
-chat_sessions = Table('chat_sessions', metadata,
-    Column('id', BigInteger, primary_key=True),
-    Column('created_at', TIMESTAMP, server_default=sa.func.now()),
-    Column('patient_name', Text),
-    Column('mvi_score', Integer, default=0),
-    Column('red_flags', JSONB, default={}),
-    Column('user_id', UUID(as_uuid=False), ForeignKey('users.user_id', ondelete='CASCADE')),
-    Column('session_state', JSONB, server_default=sa.text("'{}'::jsonb"))
-)
-
-chat_messages = Table('chat_messages', metadata,
-    Column('id', BigInteger, primary_key=True),
-    Column('session_id', BigInteger, ForeignKey('chat_sessions.id', ondelete='CASCADE')),
-    Column('ts', TIMESTAMP, default=datetime.utcnow),
-    Column('role', Text),
-    Column('content', Text),
-    Column('created_at', TIMESTAMP, server_default=sa.func.now())
-)
-
-narratives = Table('narratives', metadata,
-    Column('id', Integer, primary_key=True),
-    Column('narrative_id', VARCHAR(64), unique=True, nullable=False),
-    Column('title', Text, nullable=False),
-    Column('description', Text),
-    Column('category', VARCHAR(128)),
-    Column('created_at', TIMESTAMP, default=datetime.utcnow)
-)
-
-smart_goals = Table('smart_goals', metadata,
-    Column('id', BigInteger, primary_key=True),
-    Column('session_id', BigInteger, ForeignKey('chat_sessions.id', ondelete='CASCADE')),
-    Column('treatment_id', VARCHAR(64)),
-    Column('narrative_id', VARCHAR(64)),
-    Column('goal_text', Text, nullable=False),
-    Column('specific', Text),
-    Column('measurable', Text),
-    Column('achievable', Text),
-    Column('relevant', Text),
-    Column('time_bound', Text),
-    Column('status', VARCHAR(32), default='active'),
-    Column('created_at', TIMESTAMP, default=datetime.utcnow),
-    Column('updated_at', TIMESTAMP, default=datetime.utcnow)
-)
-
-diary_entries = Table('diary_entries', metadata,
-    Column('id', BigInteger, primary_key=True),
-    Column('session_id', BigInteger, ForeignKey('chat_sessions.id', ondelete='CASCADE')),
-    Column('entry_date', Date, nullable=False),
-    Column('pain_intensity', Integer),
-    Column('triggers', Text),
-    Column('activities', Text),
-    Column('mood', VARCHAR(64)),
-    Column('notes', Text),
-    Column('sleep_quality', Integer),
-    Column('medication_taken', Boolean, default=False),
-    Column('created_at', TIMESTAMP, default=datetime.utcnow)
-)
-
-diary_summaries = Table('diary_summaries', metadata,
-    Column('id', BigInteger, primary_key=True),
-    Column('session_id', BigInteger, ForeignKey('chat_sessions.id', ondelete='CASCADE')),
-    Column('summary_type', VARCHAR(32), nullable=False),
-    Column('start_date', Date, nullable=False),
-    Column('end_date', Date, nullable=False),
-    Column('avg_pain_intensity', DECIMAL(3, 1)),
-    Column('avg_sleep_quality', DECIMAL(3, 1)),
-    Column('total_entries', Integer),
-    Column('common_triggers', Text),
-    Column('summary_text', Text),
-    Column('motivational_message', Text),
-    Column('created_at', TIMESTAMP, default=datetime.utcnow)
-)
-
-motivational_messages = Table('motivational_messages', metadata,
-    Column('id', Integer, primary_key=True),
-    Column('message_id', VARCHAR(64), unique=True, nullable=False),
-    Column('context', VARCHAR(128)),
-    Column('message_text', Text, nullable=False),
-    Column('language', VARCHAR(8), default='pt'),
-    Column('created_at', TIMESTAMP, default=datetime.utcnow)
-)
-
-mcr_mappings = Table('mcr_mappings', metadata,
-    Column('id', BigInteger, primary_key=True),
-    Column('session_id', BigInteger, ForeignKey('chat_sessions.id', ondelete='CASCADE')),
-    Column('message_id', BigInteger, ForeignKey('chat_messages.id', ondelete='CASCADE')),
-    Column('narrative_id', VARCHAR(64)),
-    Column('treatment_id', VARCHAR(64)),
-    Column('confidence_score', DECIMAL(3, 2)),
-    Column('extracted_signals', JSONB, default={}),
-    Column('created_at', TIMESTAMP, default=datetime.utcnow)
-)
-
-def upsert_user_by_email(db, email: str) -> str:
-    """
-    Get or create a user by email. Returns user_id as string.
-    """
-    email_n = email.strip().lower()
-    row = db.execute(sa.text("SELECT user_id FROM users WHERE email=:e"), {"e": email_n}).mappings().first()
-    if row:
-        return row["user_id"]
-    row = db.execute(sa.text("INSERT INTO users(email) VALUES(:e) RETURNING user_id"), {"e": email_n}).mappings().first()
-    db.commit()
-    return row["user_id"]
-
-def get_or_create_session_for_user(db, user_id: str) -> str:
-    """
-    Get the most recent session for a user or create a new one. Returns session id as string.
-    """
-    s = db.execute(sa.text("""
-      SELECT id FROM chat_sessions WHERE user_id=:u ORDER BY created_at DESC LIMIT 1
-    """), {"u": user_id}).mappings().first()
-    if s:
-        return s["id"]
-    s = db.execute(sa.text("""
-      INSERT INTO chat_sessions(user_id) VALUES(:u) RETURNING id
-    """), {"u": user_id}).mappings().first()
-    db.commit()
-    return s["id"]
+__all__ = [
+    'get_db',
+    'get_admin_db',
+    'get_or_create_user',
+    'get_or_create_session',
+    'get_conversation_state',
+    'update_conversation_state',
+    'save_message',
+    'get_conversation_history',
+    'get_session_info',
+    'get_user_sessions',
+    'delete_session',
+    'check_database_connection',
+]

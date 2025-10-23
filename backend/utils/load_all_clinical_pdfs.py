@@ -14,14 +14,13 @@ sys.path.insert(0, backend_dir)
 
 from app.utils.pdf_loader import extract_pdf_pages  # noqa: E402
 from app.utils.chunker import chunk_text  # noqa: E402
-from app.llm.embeddings import LocalEmbedder, embed_texts  # noqa: E402
-from app.core.database import SessionLocal, clinical_kb  # noqa: E402
+from app.llm.embeddings import embed_texts  # noqa: E402
+from app.core.supabase_client import get_supabase_client  # noqa: E402
 from app.core.config import settings  # noqa: E402
-from sqlalchemy import insert, delete  # noqa: E402
 
-def load_clinical_pdf(pdf_path: str, embedder=None, use_gemini: bool = True) -> dict:
+def load_clinical_pdf(pdf_path: str, use_openai: bool = True) -> dict:
     """
-    Load a single clinical PDF into knowledge base
+    Load a single clinical PDF into knowledge base using Supabase
     
     Returns:
         dict with stats (chunks, pages, success)
@@ -56,36 +55,45 @@ def load_clinical_pdf(pdf_path: str, embedder=None, use_gemini: bool = True) -> 
         if not all_chunks:
             return {'filename': filename, 'success': False, 'error': 'No chunks created', 'chunks': 0}
         
-        # Generate embeddings
-        if use_gemini and settings.google_api_key:
+        # Generate embeddings using OpenAI with smaller batches for stability
+        if use_openai and settings.openai_api_key:
             try:
                 texts = [chunk['content'] for chunk in all_chunks]
-                embeddings = embed_texts(texts)
-            except Exception:
-                # Fallback to local
-                if not embedder:
-                    embedder = LocalEmbedder(dim=settings.vector_dim)
-                embeddings = [embedder.embed(chunk['content']) for chunk in all_chunks]
+                # Use smaller batch size and more retries for network stability
+                embeddings = embed_texts(texts, batch_size=16, max_retries=8, base_delay_seconds=2.0)
+            except Exception as e:
+                return {
+                    'filename': filename,
+                    'success': False,
+                    'error': f'Embedding generation failed: {str(e)}',
+                    'chunks': 0
+                }
         else:
-            # Use local embeddings
-            if not embedder:
-                embedder = LocalEmbedder(dim=settings.vector_dim)
-            embeddings = [embedder.embed(chunk['content']) for chunk in all_chunks]
+            return {
+                'filename': filename,
+                'success': False,
+                'error': 'OpenAI API key not configured',
+                'chunks': 0
+            }
         
-        # Insert into database
+        # Insert into Supabase
+        supabase = get_supabase_client()
         inserted = 0
-        with SessionLocal.begin() as db:
-            for chunk, embedding in zip(all_chunks, embeddings):
-                db.execute(insert(clinical_kb).values(
-                    title=filename,
-                    source_path=pdf_path,
-                    page_no=chunk['page_no'],
-                    chunk_index=chunk['chunk_index'],
-                    content=chunk['content'],
-                    embedding=embedding,
-                    meta={'source': filename, 'page_no': chunk['page_no']}
-                ))
-                inserted += 1
+        
+        for chunk, embedding in zip(all_chunks, embeddings):
+            # Insert with only the columns that exist in clinical_knowledge table
+            supabase.table('clinical_knowledge').insert({
+                'content': chunk['content'],
+                'embedding': embedding,
+                'metadata': {
+                    'title': filename,
+                    'source_path': pdf_path,
+                    'page_no': chunk['page_no'],
+                    'chunk_index': chunk['chunk_index'],
+                    'source': filename
+                }
+            }).execute()
+            inserted += 1
         
         return {
             'filename': filename,
@@ -103,13 +111,13 @@ def load_clinical_pdf(pdf_path: str, embedder=None, use_gemini: bool = True) -> 
             'chunks': 0
         }
 
-def load_all_pdfs(directory: str, use_gemini: bool = True, clear_existing: bool = False):
+def load_all_pdfs(directory: str, use_openai: bool = True, clear_existing: bool = False):
     """
-    Load all PDF files from a directory
+    Load all PDF files from a directory into Supabase
     
     Args:
         directory: Directory containing PDF files
-        use_gemini: Use Gemini API for embeddings
+        use_openai: Use OpenAI API for embeddings
         clear_existing: Clear existing clinical_kb before loading
     """
     # Find all PDF files
@@ -126,7 +134,7 @@ def load_all_pdfs(directory: str, use_gemini: bool = True, clear_existing: bool 
         print(f"ERROR No PDF files found in: {directory}")
         return
     
-    print("Hospital Clinical Knowledge Base Batch Loader")
+    print("Hospital Clinical Knowledge Base Batch Loader (Supabase)")
     print("=" * 70)
     print(f"Folder Directory: {directory}")
     print(f"File Found {len(pdf_files)} PDF files")
@@ -134,19 +142,21 @@ def load_all_pdfs(directory: str, use_gemini: bool = True, clear_existing: bool 
     
     # Clear existing data if requested
     if clear_existing:
-        print("🗑️  Clearing existing clinical knowledge base...")
-        with SessionLocal.begin() as db:
-            db.execute(delete(clinical_kb))
-        print("   OK Cleared\n")
+        print("Clearing existing clinical knowledge base...")
+        supabase = get_supabase_client()
+        try:
+            supabase.table('clinical_knowledge').delete().neq('id', 0).execute()
+            print("   OK Cleared\n")
+        except Exception as e:
+            print(f"   WARNING Could not clear: {e}\n")
     
-    # Initialize embedder once for local mode
-    embedder = None
-    if not use_gemini or not settings.google_api_key:
-        print("Tool Initializing local embedder...")
-        embedder = LocalEmbedder(dim=settings.vector_dim)
-        print("   OK Ready\n")
+    # Check OpenAI API key
+    if not use_openai or not settings.openai_api_key:
+        print("ERROR OpenAI API key not configured!")
+        print("Please set OPENAI_API_KEY in your .env file")
+        return
     else:
-        print("AI Using Gemini API for embeddings\n")
+        print("AI Using OpenAI API for embeddings\n")
     
     # Process each PDF
     results = []
@@ -157,7 +167,7 @@ def load_all_pdfs(directory: str, use_gemini: bool = True, clear_existing: bool 
     for i, pdf_path in enumerate(pdf_files, 1):
         print(f"[{i}/{len(pdf_files)}] Processing: {os.path.basename(pdf_path)}")
         
-        result = load_clinical_pdf(pdf_path, embedder=embedder, use_gemini=use_gemini)
+        result = load_clinical_pdf(pdf_path, use_openai=use_openai)
         results.append(result)
         
         if result['success']:
@@ -227,7 +237,7 @@ def main():
         return 1
     
     try:
-        load_all_pdfs(path, use_gemini=True, clear_existing=clear_existing)
+        load_all_pdfs(path, use_openai=True, clear_existing=clear_existing)
         return 0
     except Exception as e:
         print(f"\nERROR Error: {e}")

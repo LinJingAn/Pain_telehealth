@@ -1,147 +1,186 @@
-from fastapi import APIRouter, HTTPException
+"""
+Pain Telehealth - Chat Routes (Clean Architecture)
+
+Main conversation endpoint using orchestrator
+"""
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from typing import Optional, Dict, Any
-from sqlalchemy import insert, select, func
-from app.core.database import SessionLocal, chat_sessions, chat_messages, mcr_mappings
-from app.rules.engine import detect_red_flags, analyze_message_content, map_mcr_to_stable_ids
-from app.chat.pipeline import compose_answer_with_rag
-from app.llm.pipeline import run_chat_rag
-from app.guardrails.filter import violates_negative_keywords
+from sqlalchemy.orm import Session
+from typing import Optional
 
-router = APIRouter(tags=['chat'])
+from app.core.database import (
+    get_db,
+    get_conversation_state,
+    update_conversation_state,
+    save_message
+)
+from app.services.conversation_orchestrator import orchestrate_conversation
 
-class StartSession(BaseModel):
-    patient_name: Optional[str] = None
 
-class ChatMessage(BaseModel):
+router = APIRouter(prefix="/chat", tags=["chat"])
+
+
+# ============================================================================
+# Request/Response Models
+# ============================================================================
+
+class ChatRequest(BaseModel):
+    """Chat message request"""
     session_id: int
-    text: str
-    signals: Optional[Dict[str, Any]] = None
+    message: str
+    language: str = "pt"  # Default Portuguese
 
-def get_simple_response(user_text: str, sources: list = None) -> str:
-    """Generate a simple, conversational response without technical details"""
-    # Try to get Gemini response first
+
+class ChatResponse(BaseModel):
+    """Chat message response"""
+    response: str
+    session_id: int
+    action: Optional[str] = None  # "open_pain_profile", "show_acute_tips", "emergency", etc.
+
+
+# ============================================================================
+# Main Chat Endpoint
+# ============================================================================
+
+@router.post("/message", response_model=ChatResponse)
+def send_message(
+    request: ChatRequest,
+    db: Session = Depends(get_db)
+):
+    """
+    Main chat endpoint - orchestrates conversation flow.
+    
+    Flow:
+    1. Load conversation state
+    2. Save user message
+    3. Orchestrate response (modules + safety + RAG)
+    4. Save bot response
+    5. Update conversation state
+    6. Return response + action
+    
+    Args:
+        request: Chat request with session_id and message
+        db: Database session
+        
+    Returns:
+        Bot response with optional action
+    """
     try:
-        from app.llm.generator import generate_answer
-        prompt = f"""Você é um assistente útil para pacientes com dor crônica. O usuário disse: "{user_text}"
-
-Por favor, forneça uma resposta útil e empática sobre o manejo da dor crônica. Seja solidário e sugira abordagens práticas. Mantenha a conversa breve e amigável. Evite jargão técnico. Responda sempre em português."""
+        session_id = request.session_id
+        user_message = request.message.strip()
+        language = request.language
         
-        response = generate_answer(prompt, sources[:2] if sources else [])
-        if response and not response.startswith("Posso ajudar com informações"):
-            return response
-    except Exception:
-        pass
-    
-    # Fallback response based on content
-    if sources:
-        # Use top source content but make it conversational
-        top_source = sources[0]
-        content = top_source.get('content', '')[:300]
-        return f"Com base nas informações que tenho: {content}... Gostaria que eu explicasse mais sobre algum aspecto específico?"
-    
-    # Basic helpful response
-    pain_keywords = ['dor', 'doendo', 'dói', 'crônica', 'sono', 'exercício', 'medicação', 
-                      'pain', 'hurt', 'ache', 'chronic', 'sleep', 'exercise', 'medication']
-    if any(keyword in user_text.lower() for keyword in pain_keywords):
-        return ("Entendo que você está lidando com preocupações relacionadas à dor. Existem várias abordagens que podem ajudar "
-                "no manejo da dor crônica, incluindo exercícios leves, gerenciamento de estresse e trabalho com profissionais "
-                "de saúde. Qual aspecto específico você gostaria de discutir?")
-    
-    return ("Obrigado pela sua pergunta. Posso ajudar com informações sobre dor crônica e orientações gerais. "
-            "Poderia me dizer mais sobre o que você gostaria de saber?")
-
-# Start session endpoint (legacy - consider using /session/start instead)
-@router.post('/start_session')
-def start_session(body: StartSession):
-    with SessionLocal.begin() as db:
-        sid = db.execute(
-            insert(chat_sessions)
-            .values(patient_name=body.patient_name or "Visitante")
-            .returning(chat_sessions.c.id)
-        ).scalar_one()
-    return {'session_id': sid, 'message': 'Sessão iniciada com sucesso'}
-
-# Chat message endpoint
-@router.post('/message')
-def message(body: ChatMessage):
-    with SessionLocal.begin() as db:
-        # Verify session exists
-        exists = db.execute(
-            select(chat_sessions.c.id).where(chat_sessions.c.id == body.session_id)
-        ).scalar()
-        if not exists:
-            raise HTTPException(status_code=404, detail="Sessão não encontrada")
+        if not user_message:
+            raise HTTPException(status_code=400, detail="Message cannot be empty")
         
-        # Save user message
-        msg_result = db.execute(
-            insert(chat_messages).values(
-                session_id=body.session_id, role='user', content=body.text
-            ).returning(chat_messages.c.id)
+        # ===== STEP 1: Load conversation state =====
+        conversation_state = get_conversation_state(db, session_id)
+        
+        # Increment message count
+        conversation_state["message_count"] = conversation_state.get("message_count", 0) + 1
+        
+        # ===== STEP 2: Save user message =====
+        save_message(
+            db,
+            session_id=session_id,
+            role="user",
+            content=user_message
         )
-        message_id = msg_result.scalar_one()
         
-        # Check for critical red flags only (keep safety)
-        reds = detect_red_flags(body.signals or {})
-        content_analysis = analyze_message_content(body.text)
+        # ===== STEP 3: Orchestrate conversation =====
+        bot_response, updated_state, action = orchestrate_conversation(
+            user_message,
+            conversation_state,
+            language
+        )
         
-        # Map to stable narrative and treatment IDs
-        mcr_mapping = map_mcr_to_stable_ids(body.text, body.signals)
+        # ===== STEP 4: Save bot response =====
+        save_message(
+            db,
+            session_id=session_id,
+            role="assistant",
+            content=bot_response,
+            metadata={"action": action} if action else None
+        )
         
-        # Save MCR mapping to database if we have meaningful mappings
-        if mcr_mapping.get('has_mappings'):
-            db.execute(
-                insert(mcr_mappings).values(
-                    session_id=body.session_id,
-                    message_id=message_id,
-                    narrative_id=mcr_mapping.get('primary_narrative'),
-                    treatment_id=mcr_mapping.get('primary_treatment'),
-                    confidence_score=max(
-                        mcr_mapping.get('primary_narrative_confidence', 0),
-                        mcr_mapping.get('primary_treatment_confidence', 0)
-                    ),
-                    extracted_signals=body.signals or {}
-                )
-            )
+        # ===== STEP 5: Update conversation state =====
+        update_conversation_state(db, session_id, updated_state)
         
-        # Critical warning for red flags
-        if reds.get('has_red_flags') or content_analysis.get('red_flags', {}).get('has_red_flags'):
-            answer = "Percebi alguns sintomas preocupantes em sua mensagem. Por favor, procure avaliação médica imediata para uma avaliação e cuidado adequados."
-        else:
-            # Try to get RAG sources for context
-            sources = []
-            try:
-                # Try enhanced RAG first
-                with SessionLocal() as rag_db:
-                    reply, sources, meta = run_chat_rag(rag_db, body.text)
-                if reply:
-                    answer = reply
-                else:
-                    answer = get_simple_response(body.text, sources)
-            except Exception:
-                # Fallback to legacy RAG
-                try:
-                    rag = compose_answer_with_rag(query=body.text, k=3)
-                    sources = rag.get('contexts', [])
-                    answer = get_simple_response(body.text, sources)
-                except Exception:
-                    # Final fallback - simple response without RAG
-                    answer = get_simple_response(body.text)
-        
-        # Basic content filter (keep safety)
-        bad, kw = violates_negative_keywords(answer)
-        if bad:
-            answer = "Preciso ter cuidado com certos tópicos. Deixe-me ajudá-lo com informações gerais sobre dor crônica. Qual aspecto específico você gostaria de discutir?"
-        
-        # Save assistant response
-        db.execute(
-            insert(chat_messages).values(
-                session_id=body.session_id, role='assistant', content=answer
-            )
+        # ===== STEP 6: Return response =====
+        return ChatResponse(
+            response=bot_response,
+            session_id=session_id,
+            action=action
         )
     
-    # Simple response format - no technical metadata
-    return {
-        'session_id': body.session_id,
-        'assistant': answer
-    }
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Chat error: {e}")
+        raise HTTPException(status_code=500, detail=f"Error processing message: {str(e)}")
+
+
+# ============================================================================
+# Additional Endpoints
+# ============================================================================
+
+@router.get("/session/{session_id}/state")
+def get_session_state(
+    session_id: int,
+    db: Session = Depends(get_db)
+):
+    """
+    Get current conversation state for debugging/monitoring.
+    
+    Args:
+        session_id: Session ID
+        db: Database session
+        
+    Returns:
+        Current conversation state
+    """
+    try:
+        state = get_conversation_state(db, session_id)
+        return {"session_id": session_id, "state": state}
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error getting state: {str(e)}")
+
+
+@router.post("/session/{session_id}/reset")
+def reset_session(
+    session_id: int,
+    db: Session = Depends(get_db)
+):
+    """
+    Reset conversation state for a session.
+    Useful for starting over.
+    
+    Args:
+        session_id: Session ID
+        db: Database session
+        
+    Returns:
+        Success message
+    """
+    try:
+        from app.services.conversation_orchestrator import initialize_conversation_state
+        
+        new_state = initialize_conversation_state()
+        update_conversation_state(db, session_id, new_state)
+        
+        return {"message": "Session reset successfully", "session_id": session_id}
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error resetting session: {str(e)}")
+
+
+# ============================================================================
+# Health Check
+# ============================================================================
+
+@router.get("/health")
+def health_check():
+    """Simple health check endpoint"""
+    return {"status": "healthy", "service": "Pain Telehealth Chat"}
+
