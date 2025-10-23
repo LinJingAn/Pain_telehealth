@@ -282,13 +282,10 @@ export default function Home() {
         setLoading(true);
         botReplyAddedRef.current = false;
         
-        // Different message based on email registration status
         let welcomeText;
         if (!isEmailRegistered) {
-          // Before email submission - ask for email
           welcomeText = "Por favor, insira seu e-mail.";
         } else {
-          // After email submission - show welcome message
           welcomeText = "Olá! 👋 Sou o assistente de saúde da Pain Telehealth, especializado em ajudar pessoas com dor crônica.\n\nPosso te ajudar a entender melhor sua dor, encontrar estratégias de alívio e criar um plano personalizado de autocuidado.\n\nComo posso te ajudar hoje?";
         }
         
@@ -343,7 +340,6 @@ export default function Home() {
       setUserId(sessionData.user_id);
       setSessionId(sessionData.session_id);
       
-      // Clear the "Por favor, insira seu e-mail" message
       setChatLog([]);
       welcomeShownRef.current = false;
       
@@ -361,7 +357,6 @@ export default function Home() {
         setShouldShowWelcome(false);
         welcomeShownRef.current = true;
       } else {
-        // New user - show welcome message
         showNotification('Sessão iniciada com sucesso!', 'success');
         setShouldShowWelcome(true);
       }
@@ -390,14 +385,11 @@ export default function Home() {
     try {
       if (!sessionId) throw new Error("Session not initialized.");
       
-      // Call backend API - returns { response, session_id, action? }
       const res = await sendMessageToBackend(sessionId, userMessage);
       const replyText = res.response || "No response from backend.";
       
-      // Handle special actions if present
       if (res.action) {
-        console.log('Action received:', res.action);
-        // TODO: Handle actions like 'open_pain_profile', 'emergency', etc.
+        // console.log('Action received:', res.action);
       }
       
       if (!signal.aborted) await typeEffect(replyText);
@@ -474,7 +466,6 @@ export default function Home() {
             onSubmit={handleEmailSubmit}
           />
         ) : (
-          // Normal chat input for registered users
           <>
             <input
               type="file"
