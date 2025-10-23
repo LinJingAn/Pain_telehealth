@@ -1,28 +1,124 @@
 #!/usr/bin/env python3
 """
-Script to load treatment cards from CSV into the database
+Script to load treatment cards from CSV into Supabase
 Usage: python load_treatment_cards.py
 """
 
 import sys
 import os
+import csv
 
 # Add the backend directory to the path
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, backend_dir)
 
-from app.utils.treatment_cards_loader import load_treatment_cards_from_csv # noqa: E402
+from app.core.supabase_client import get_supabase_client  # noqa: E402
+
+def load_treatment_cards_from_csv(csv_path: str) -> int:
+    """
+    Load treatment cards from CSV file into Supabase
+    
+    Args:
+        csv_path: Path to the CSV file
+        
+    Returns:
+        Number of cards loaded
+    """
+    supabase = get_supabase_client()
+    loaded_count = 0
+    skipped_count = 0
+    
+    with open(csv_path, 'r', encoding='utf-8') as f:
+        reader = csv.DictReader(f)
+        
+        for row in reader:
+            try:
+                # Try multiple possible column names for card_id
+                card_id = (
+                    row.get('card_id') or 
+                    row.get('CARTAO_ID') or 
+                    row.get('ID') or
+                    row.get('id')
+                )
+                
+                if not card_id:
+                    print(f"[SKIP] Row missing card_id: {row}")
+                    continue
+                
+                # Check if card already exists
+                existing = supabase.table('treatment_cards') \
+                    .select('card_id') \
+                    .eq('card_id', card_id) \
+                    .execute()
+                
+                if existing.data and len(existing.data) > 0:
+                    print(f"[SKIP] {card_id} already exists")
+                    skipped_count += 1
+                    continue
+                
+                # Prepare card data with flexible column mapping
+                card_data = {
+                    'card_id': card_id,
+                    'title': (
+                        row.get('title') or 
+                        row.get('TITULO') or 
+                        row.get('TRATAMENTO_FOCO') or 
+                        ''
+                    ),
+                    'description': (
+                        row.get('description') or 
+                        row.get('DESCRICAO') or 
+                        row.get('INSTRUCAO_A') or 
+                        ''
+                    ),
+                    'category': (
+                        row.get('category') or 
+                        row.get('CATEGORIA') or 
+                        row.get('GATILHO_PRIMARIO') or 
+                        'general'
+                    ),
+                    'content': (
+                        row.get('content') or 
+                        row.get('CONTEUDO') or 
+                        row.get('PERGUNTA_GUIA_A') or 
+                        ''
+                    ),
+                    'instructions': (
+                        row.get('instructions') or 
+                        row.get('INSTRUCOES') or 
+                        row.get('INSTRUCAO_B') or 
+                        ''
+                    ),
+                    'duration_weeks': 4,  # Default value
+                    'frequency': (
+                        row.get('frequency') or 
+                        row.get('FREQUENCIA') or 
+                        'daily'
+                    ),
+                }
+                
+                # Insert card
+                supabase.table('treatment_cards').insert(card_data).execute()
+                print(f"[OK] Loaded {card_id}: {card_data['title']}")
+                loaded_count += 1
+                
+            except Exception as e:
+                print(f"[ERROR] Failed to load row: {e}")
+                continue
+    
+    print(f"\n[SUMMARY] Loaded: {loaded_count}, Skipped: {skipped_count}")
+    return loaded_count
 
 def main():
     # Determine which CSV file to use
     utils_dir = os.path.dirname(os.path.abspath(__file__))
     data_dir = os.path.join(utils_dir, "data", "treatment_cards")
     csv_files = [
+        "cartoes_tratamento_mestra_pt.csv",  # Portuguese version (preferred)
         "cartoes_tratamento_mestra.csv",  # English version
-        "cartoes_tratamento_mestra_pt.csv"  # Portuguese version
     ]
     
-    print("Treatment Cards Loader")
+    print("Treatment Cards Loader (Supabase)")
     print("=" * 50)
     
     # Try to find and load CSV file
@@ -44,16 +140,21 @@ def main():
     try:
         print(f"\nLoading treatment cards from: {os.path.basename(csv_path)}")
         count = load_treatment_cards_from_csv(csv_path)
-        print(f"Successfully loaded {count} treatment cards!")
-        print("\nCards loaded:")
-        print("   - CARTAO_01: Sleep/Routines")
-        print("   - CARTAO_02: Physical Activity (Light Walking)")
-        print("   - CARTAO_03: Fear of Movement")
-        print("   - CARTAO_04: Digital Support (Education)")
-        print("   - CARTAO_13: Acceptance & Value (PBE/T-3)")
-        print("   - CARTAO_14: Emotional Processing (PBE/T-3)")
-        print("   - CARTAO_15: Cognitive Restructuring (PBE/T-3)")
-        print("\nTreatment cards are now ready to use in the chat system!")
+        
+        if count > 0:
+            print(f"\n[SUCCESS] Successfully loaded {count} treatment cards!")
+            print("\nExample cards loaded:")
+            print("   - CARTAO_01: Sleep/Routines")
+            print("   - CARTAO_02: Physical Activity (Light Walking)")
+            print("   - CARTAO_03: Fear of Movement")
+            print("   - CARTAO_04: Digital Support (Education)")
+            print("   - CARTAO_13: Acceptance & Value (PBE/T-3)")
+            print("   - CARTAO_14: Emotional Processing (PBE/T-3)")
+            print("   - CARTAO_15: Cognitive Restructuring (PBE/T-3)")
+            print("\nTreatment cards are now ready to use in the chat system!")
+        else:
+            print("\n[INFO] No new cards loaded (all already exist)")
+        
         return 0
     except Exception as e:
         print(f"Error loading cards: {e}")
