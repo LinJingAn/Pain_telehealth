@@ -192,7 +192,7 @@ def get_conversation_history(
         limit: Maximum number of messages to return
         
     Returns:
-        List of messages (oldest first)
+        List of messages (oldest first) with 'text' field for frontend compatibility
     """
     supabase = get_supabase_client()
     
@@ -203,7 +203,19 @@ def get_conversation_history(
         .limit(limit) \
         .execute()
     
-    return result.data if result.data else []
+    # Map 'content' to 'text' for frontend compatibility
+    if result.data:
+        return [
+            {
+                'role': msg['role'],
+                'text': msg['content'],  # Map content → text
+                'created_at': msg['created_at'],
+                'metadata': msg.get('metadata', {})
+            }
+            for msg in result.data
+        ]
+    
+    return []
 
 
 # ============================================================================
