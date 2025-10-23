@@ -36,10 +36,9 @@ app = FastAPI(
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
-    """Log all HTTP requests and responses"""
+    """Log all HTTP requests and responses safely"""
     start_time = time.time()
-    
-    # Log request
+
     print(f"\n{'='*80}")
     print(f"🔵 INCOMING REQUEST")
     print(f"{'='*80}")
@@ -47,8 +46,8 @@ async def log_requests(request: Request, call_next):
     print(f"URL: {request.url.path}")
     print(f"Query Params: {dict(request.query_params)}")
     print(f"Client: {request.client.host if request.client else 'Unknown'}")
-    
-    # Try to log request body (for POST/PUT)
+
+    body = b""
     if request.method in ["POST", "PUT", "PATCH"]:
         try:
             body = await request.body()
@@ -61,29 +60,26 @@ async def log_requests(request: Request, call_next):
                     if "api_key" in body_json:
                         body_json["api_key"] = "***"
                     print(f"Body: {json.dumps(body_json, indent=2)}")
-                except:
+                except Exception:
                     print(f"Body: {body.decode()[:200]}...")
-            # Important: Re-create request with body for downstream
+            # Rebuild the request with a new receive stream (ASGI safe)
             async def receive():
-                return {"type": "http.request", "body": body}
-            request._receive = receive
-        except:
-            pass
-    
-    # Process request
+                return {"type": "http.request", "body": body, "more_body": False}
+            request = Request(request.scope, receive)
+        except Exception as e:
+            print(f"⚠️ Failed to read request body: {e}")
+
+    # Proceed
     response = await call_next(request)
-    
-    # Calculate duration
+
     duration = time.time() - start_time
-    
-    # Log response
     print(f"\n{'='*80}")
     print(f"🟢 RESPONSE")
     print(f"{'='*80}")
     print(f"Status: {response.status_code}")
     print(f"Duration: {duration:.3f}s")
     print(f"{'='*80}\n")
-    
+
     return response
 
 
@@ -91,13 +87,14 @@ async def log_requests(request: Request, call_next):
 # CORS Middleware
 # ============================================================================
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+if settings.environment.lower() in ("local", "development"):
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 
 # ============================================================================
