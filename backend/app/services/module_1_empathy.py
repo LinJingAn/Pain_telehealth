@@ -230,12 +230,28 @@ def get_helpful_response(pain_type: str, pain_qualities: list[str], language: st
 
 
 # ============================================================================
-# Duration Question (Transition to Module 2)
+# Pain Type Clarification (Acute vs Chronic - FIRST QUESTION)
 # ============================================================================
+
+def get_pain_type_clarification_question(language: str = "pt") -> str:
+    """
+    Get question to clarify if pain is new/acute or ongoing/chronic.
+    This should be asked BEFORE duration question.
+    
+    Args:
+        language: 'pt' or 'en'
+    """
+    questions = {
+        "pt": "Essa dor é nova ou você já convive com ela há algum tempo?",
+        "en": "Is this pain new or have you been living with it for some time?"
+    }
+    return questions.get(language, questions["pt"])
+
 
 def get_duration_question(language: str = "pt") -> str:
     """
     Get question about pain duration (smooth transition to Module 2).
+    Only asked if user indicates pain is ongoing.
     
     Args:
         language: 'pt' or 'en'
@@ -262,7 +278,7 @@ def process_module_1(
     Client Requirements:
     - Detect pain/distress
     - Show empathy ONCE
-    - Ask tailored questions
+    - Ask tailored questions (FIRST: is pain new or ongoing?)
     - Give 2-3 sentence helpful response
     - Always end with follow-up question
     
@@ -299,16 +315,13 @@ def process_module_1(
     # Save to state
     conversation_state["pain_type"] = pain_location
     
-    # 3. Direct helpful response (2-3 sentences max)
-    helpful_response = get_helpful_response(pain_location, pain_qualities, language)
-    response_parts.append(helpful_response)
-    
-    # 4. Follow-up question (transition to Module 2)
-    duration_q = get_duration_question(language)
-    response_parts.append(duration_q)
+    # 3. IMPORTANT: First ask if pain is new or ongoing (not duration yet!)
+    # This is critical for chronic vs acute filtering
+    pain_type_q = get_pain_type_clarification_question(language)
+    response_parts.append(pain_type_q)
     
     # Save last question
-    conversation_state["last_question"] = "duration"
+    conversation_state["last_question"] = "pain_type_clarification"
     
     # Join with line breaks
     final_response = "\n\n".join(response_parts)
