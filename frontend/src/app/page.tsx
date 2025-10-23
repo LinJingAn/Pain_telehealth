@@ -339,14 +339,17 @@ export default function Home() {
       
       setUserId(sessionData.user_id);
       setSessionId(sessionData.session_id);
+      setIsEmailRegistered(true);
       
+      // Clear the "Por favor, insira seu e-mail" message
       setChatLog([]);
       welcomeShownRef.current = false;
       
-      setIsEmailRegistered(true);
-      
+      // Check if user has existing chat history
       const historyData = await getHistoryByEmail(email.trim());
+      
       if (historyData.messages && historyData.messages.length > 0) {
+        // Returning user with history - load history, NO welcome message
         const formattedHistory = historyData.messages.map((msg: any) => ({
           sender: msg.role === 'user' ? 'user' : 'bot',
           text: msg.text,
@@ -355,10 +358,12 @@ export default function Home() {
         setChatLog(formattedHistory);
         showNotification('Bem-vindo de volta! Histórico de chat carregado.', 'success');
         setShouldShowWelcome(false);
-        welcomeShownRef.current = true;
+        welcomeShownRef.current = true; // Mark as shown so it won't appear
       } else {
+        // Brand new session - SHOW welcome message
         showNotification('Sessão iniciada com sucesso!', 'success');
         setShouldShowWelcome(true);
+        // welcomeShownRef will be set by the welcome effect
       }
     } catch (error) {
       console.error('Failed to register email:', error);
