@@ -146,8 +146,7 @@ def add_ethical_disclaimer(bot_response: str, language: str = "pt") -> str:
     if any(word in bot_response.lower() for word in simple_responses):
         return bot_response
     
-    return bot_response + disclaimer
-
+    return bot_response
 
 def get_red_flag_emergency_response(language: str = "pt") -> str:
     """
