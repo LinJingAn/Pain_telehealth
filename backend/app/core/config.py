@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     openai_max_tokens: int = 500  # Keep responses concise
     
     # ========== Vector Store ==========
-    vector_dimension: int = 1536  # OpenAI text-embedding-3-small dimension
+    vector_dimension: int = 1536  # OpenAI text-embedding-3-small dimension (matches schema)
     vector_collection_name: str = "clinical_knowledge"
     
     # ========== Text Chunking ==========

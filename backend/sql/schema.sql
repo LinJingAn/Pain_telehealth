@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS clinical_kb (
     page_no INT,
     chunk_index INT,
     content TEXT,
-    embedding VECTOR(1024),
+    embedding VECTOR(1536),  -- OpenAI text-embedding-3-small dimension
     meta JSONB DEFAULT '{}'::jsonb
 );
 
