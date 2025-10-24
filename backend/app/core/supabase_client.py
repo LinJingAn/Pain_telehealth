@@ -162,20 +162,34 @@ def get_or_create_user_by_email(email: str) -> str:
     Returns:
         User ID (UUID)
     """
-    supabase = get_supabase_admin_client()
+    supabase_admin = get_supabase_admin_client()
     
     try:
         # Try to get user by email using admin API
-        response = supabase.auth.admin.list_users()
+        response = supabase_admin.auth.admin.list_users()
         
         # Find user with matching email
         for user in response:
             if user.email == email.lower():
-                return user.id
+                user_id = user.id
+                
+                # Ensure user exists in users table (for foreign key constraint)
+                users_check = supabase_admin.table('users').select('user_id').eq('user_id', user_id).execute()
+                
+                if not users_check.data or len(users_check.data) == 0:
+                    # User exists in Auth but not in users table - insert them
+                    print(f"User {user_id} exists in Auth but not in users table, inserting...")
+                    supabase_admin.table('users').insert({
+                        "user_id": user_id,
+                        "email": email.lower()
+                    }).execute()
+                
+                return user_id
         
         # User doesn't exist, create new one
         # Using admin API to create user without password
-        new_user = supabase.auth.admin.create_user({
+        print(f"Creating new user for email: {email}")
+        new_user = supabase_admin.auth.admin.create_user({
             "email": email.lower(),
             "email_confirm": True,  # Auto-confirm email
             "user_metadata": {
@@ -185,12 +199,15 @@ def get_or_create_user_by_email(email: str) -> str:
         })
         
         user_id = new_user.user.id
+        print(f"Created user in Auth with ID: {user_id}")
         
         # Also insert into users table (for foreign key constraint)
-        supabase.table('users').insert({
+        insert_result = supabase_admin.table('users').insert({
             "user_id": user_id,
             "email": email.lower()
         }).execute()
+        
+        print(f"Inserted user into users table: {insert_result.data}")
         
         return user_id
     

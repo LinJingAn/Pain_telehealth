@@ -67,28 +67,29 @@ def get_or_create_session(db, user_id: str) -> int:
     Returns:
         Session ID (integer)
     """
-    supabase = get_supabase_client()
+    # Use admin client to bypass RLS for server-side operations
+    supabase = get_supabase_admin_client()
     
     # Try to get latest session for user
     result = supabase.table('chat_sessions') \
-        .select('id') \
+        .select('session_id') \
         .eq('user_id', user_id) \
         .order('created_at', desc=True) \
         .limit(1) \
         .execute()
     
     if result.data and len(result.data) > 0:
-        return result.data[0]['id']
+        return result.data[0]['session_id']
     
-    # Create new session
+    # Create new session (use session_state to match schema)
     new_session = supabase.table('chat_sessions') \
         .insert({
             'user_id': user_id,
-            'conversation_state': {}
+            'session_state': {}
         }) \
         .execute()
     
-    return new_session.data[0]['id']
+    return new_session.data[0]['session_id']
 
 
 def get_conversation_state(db, session_id: int) -> Dict[str, Any]:
@@ -102,16 +103,17 @@ def get_conversation_state(db, session_id: int) -> Dict[str, Any]:
     Returns:
         Conversation state dictionary
     """
-    supabase = get_supabase_client()
+    # Use admin client for server-side operations
+    supabase = get_supabase_admin_client()
     
     result = supabase.table('chat_sessions') \
-        .select('conversation_state') \
-        .eq('id', session_id) \
+        .select('session_state') \
+        .eq('session_id', session_id) \
         .single() \
         .execute()
     
     if result.data:
-        state = result.data.get('conversation_state', {})
+        state = result.data.get('session_state', {})
         # Ensure state is a dict
         if isinstance(state, str):
             state = json.loads(state)
@@ -129,14 +131,14 @@ def update_conversation_state(db, session_id: int, state: Dict[str, Any]) -> Non
         session_id: Session ID
         state: New conversation state
     """
-    supabase = get_supabase_client()
+    # Use admin client for server-side operations
+    supabase = get_supabase_admin_client()
     
     supabase.table('chat_sessions') \
         .update({
-            'conversation_state': state,
-            'updated_at': datetime.utcnow().isoformat()
+            'session_state': state
         }) \
-        .eq('id', session_id) \
+        .eq('session_id', session_id) \
         .execute()
 
 
@@ -159,23 +161,23 @@ def save_message(
         session_id: Session ID
         role: Message role ('user' or 'assistant')
         content: Message content
-        metadata: Optional metadata
+        metadata: Optional metadata (ignored, schema doesn't have this column)
         
     Returns:
         Message ID
     """
-    supabase = get_supabase_client()
+    # Use admin client for server-side operations
+    supabase = get_supabase_admin_client()
     
     result = supabase.table('chat_messages') \
         .insert({
             'session_id': session_id,
             'role': role,
-            'content': content,
-            'metadata': metadata or {}
+            'content': content
         }) \
         .execute()
     
-    return result.data[0]['message_id']
+    return result.data[0]['id']
 
 
 def get_conversation_history(
@@ -194,11 +196,12 @@ def get_conversation_history(
     Returns:
         List of messages (oldest first) with 'text' field for frontend compatibility
     """
-    supabase = get_supabase_client()
+    # Use admin client for server-side operations
+    supabase = get_supabase_admin_client()
     
     result = supabase.table('chat_messages') \
-        .select('role, content, created_at, metadata') \
-        .eq('id', session_id) \
+        .select('role, content, created_at') \
+        .eq('session_id', session_id) \
         .order('created_at', desc=False) \
         .limit(limit) \
         .execute()
@@ -209,8 +212,7 @@ def get_conversation_history(
             {
                 'role': msg['role'],
                 'text': msg['content'],  # Map content → text
-                'created_at': msg['created_at'],
-                'metadata': msg.get('metadata', {})
+                'created_at': msg['created_at']
             }
             for msg in result.data
         ]
@@ -236,7 +238,7 @@ def get_session_info(session_id: int) -> Optional[Dict[str, Any]]:
     
     result = supabase.table('chat_sessions') \
         .select('*') \
-        .eq('id', session_id) \
+        .eq('session_id', session_id) \
         .single() \
         .execute()
     
@@ -279,13 +281,13 @@ def delete_session(session_id: int) -> bool:
     # Delete messages first (cascade should handle this, but being explicit)
     supabase.table('chat_messages') \
         .delete() \
-        .eq('id', session_id) \
+        .eq('session_id', session_id) \
         .execute()
     
     # Delete session
     supabase.table('chat_sessions') \
         .delete() \
-        .eq('id', session_id) \
+        .eq('session_id', session_id) \
         .execute()
     
     return True
@@ -347,9 +349,9 @@ def check_database_connection() -> bool:
         True if connection is successful
     """
     try:
-        supabase = get_supabase_client()
+        supabase = get_supabase_admin_client()
         # Try a simple query
-        result = supabase.table('chat_sessions').select('id').limit(1).execute()
+        result = supabase.table('chat_sessions').select('session_id').limit(1).execute()
         return True
     except Exception as e:
         print(f"Database connection error: {e}")

@@ -160,7 +160,7 @@ def get_history(
         
         # Get latest session from Supabase database
         session_result = supabase.table('chat_sessions') \
-            .select('id') \
+            .select('session_id') \
             .eq('user_id', user_id) \
             .order('created_at', desc=True) \
             .limit(1) \
@@ -170,7 +170,7 @@ def get_history(
             # No session yet
             return HistoryResponse(session_id=None, messages=[])
         
-        session_id = session_result.data[0]['id']
+        session_id = session_result.data[0]['session_id']
         
         # Get conversation history
         messages = get_conversation_history(db, session_id, limit=20)
