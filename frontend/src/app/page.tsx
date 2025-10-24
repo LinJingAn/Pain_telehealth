@@ -381,8 +381,11 @@ export default function Home() {
       ...prev,
       { sender: "user", text: userMessage, timestamp: new Date() },
     ]);
-    setLoading(true);
     setMessage("");
+    
+    // Set loading immediately and ensure it triggers re-render
+    setLoading(true);
+    setBotTypingText(""); // Explicitly set to empty to show dots
     botReplyAddedRef.current = false;
     abortControllerRef.current = new AbortController();
     const signal = abortControllerRef.current.signal;
