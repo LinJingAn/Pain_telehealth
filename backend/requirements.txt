@@ -16,7 +16,7 @@ starlette==0.38.5      # Compatible with FastAPI 0.115.0
 # ------------------------------
 # Database & Vector Store
 # ------------------------------
-psycopg[binary]==3.2.3  # psycopg3 with bundled libpq (replaces psycopg2)
+psycopg2-binary==2.9.11  # PostgreSQL adapter for Python
 sqlalchemy==2.0.36
 pgvector==0.2.5
 

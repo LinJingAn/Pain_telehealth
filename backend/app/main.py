@@ -92,14 +92,16 @@ origins = [
     "https://pain-telehealth.vercel.app",
     "https://pain-telehealth-chat.duckdns.org",
     "http://localhost:3000",
+    "http://localhost:3001",
 ]
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
+    expose_headers=["*"],
 )
 
 
