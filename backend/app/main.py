@@ -95,9 +95,10 @@ origins = [
     "http://localhost:3001",
 ]
 
+# TEMPORARY: Allow all origins for debugging (REMOVE IN PRODUCTION!)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=["*"],  # Allow all origins temporarily
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
