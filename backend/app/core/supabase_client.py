@@ -184,7 +184,15 @@ def get_or_create_user_by_email(email: str) -> str:
             }
         })
         
-        return new_user.user.id
+        user_id = new_user.user.id
+        
+        # Also insert into users table (for foreign key constraint)
+        supabase.table('users').insert({
+            "user_id": user_id,
+            "email": email.lower()
+        }).execute()
+        
+        return user_id
     
     except Exception as e:
         print(f"Error in get_or_create_user_by_email: {e}")
