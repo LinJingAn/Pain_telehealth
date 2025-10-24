@@ -12,7 +12,7 @@ import csv
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, backend_dir)
 
-from app.core.supabase_client import get_supabase_client  # noqa: E402
+from app.core.supabase_client import get_supabase_admin_client  # noqa: E402
 
 def load_treatment_cards_from_csv(csv_path: str) -> int:
     """
@@ -24,7 +24,8 @@ def load_treatment_cards_from_csv(csv_path: str) -> int:
     Returns:
         Number of cards loaded
     """
-    supabase = get_supabase_client()
+    # Use admin client to ensure permissions
+    supabase = get_supabase_admin_client()
     loaded_count = 0
     skipped_count = 0
     
@@ -56,50 +57,55 @@ def load_treatment_cards_from_csv(csv_path: str) -> int:
                     skipped_count += 1
                     continue
                 
-                # Prepare card data with flexible column mapping
+                # Prepare card data matching the schema columns
                 card_data = {
                     'card_id': card_id,
-                    'title': (
-                        row.get('title') or 
-                        row.get('TITULO') or 
+                    'tratamento': (
+                        row.get('TRATAMENTO') or 
+                        row.get('tratamento') or 
                         row.get('TRATAMENTO_FOCO') or 
                         ''
                     ),
-                    'description': (
-                        row.get('description') or 
-                        row.get('DESCRICAO') or 
-                        row.get('INSTRUCAO_A') or 
+                    'foco': (
+                        row.get('FOCO') or 
+                        row.get('foco') or 
                         ''
                     ),
-                    'category': (
-                        row.get('category') or 
-                        row.get('CATEGORIA') or 
+                    'gatilho_primario': (
                         row.get('GATILHO_PRIMARIO') or 
-                        'general'
+                        row.get('gatilho_primario') or 
+                        ''
                     ),
-                    'content': (
-                        row.get('content') or 
-                        row.get('CONTEUDO') or 
+                    'instrucao_a': (
+                        row.get('INSTRUCAO_A') or 
+                        row.get('instrucao_a') or 
+                        ''
+                    ),
+                    'pergunta_guia_a': (
                         row.get('PERGUNTA_GUIA_A') or 
+                        row.get('pergunta_guia_a') or 
                         ''
                     ),
-                    'instructions': (
-                        row.get('instructions') or 
-                        row.get('INSTRUCOES') or 
+                    'instrucao_b': (
                         row.get('INSTRUCAO_B') or 
+                        row.get('instrucao_b') or 
                         ''
                     ),
-                    'duration_weeks': 4,  # Default value
-                    'frequency': (
-                        row.get('frequency') or 
-                        row.get('FREQUENCIA') or 
-                        'daily'
+                    'pergunta_guia_b': (
+                        row.get('PERGUNTA_GUIA_B') or 
+                        row.get('pergunta_guia_b') or 
+                        ''
+                    ),
+                    'metas_smart': (
+                        row.get('METAS_SMART') or 
+                        row.get('metas_smart') or 
+                        ''
                     ),
                 }
                 
                 # Insert card
                 supabase.table('treatment_cards').insert(card_data).execute()
-                print(f"[OK] Loaded {card_id}: {card_data['title']}")
+                print(f"[OK] Loaded {card_id}: {card_data.get('tratamento', 'N/A')}")
                 loaded_count += 1
                 
             except Exception as e:
