@@ -15,7 +15,7 @@ sys.path.insert(0, backend_dir)
 from app.utils.pdf_loader import extract_pdf_pages  # noqa: E402
 from app.utils.chunker import chunk_text  # noqa: E402
 from app.llm.embeddings import embed_texts  # noqa: E402
-from app.core.supabase_client import get_supabase_client  # noqa: E402
+from app.core.supabase_client import get_supabase_admin_client  # noqa: E402
 from app.core.config import settings  # noqa: E402
 
 def load_clinical_pdf(pdf_path: str, use_openai: bool = True) -> dict:
@@ -76,21 +76,22 @@ def load_clinical_pdf(pdf_path: str, use_openai: bool = True) -> dict:
                 'chunks': 0
             }
         
-        # Insert into Supabase
-        supabase = get_supabase_client()
+        # Insert into Supabase clinical_kb table
+        supabase = get_supabase_admin_client()
         inserted = 0
         
         for chunk, embedding in zip(all_chunks, embeddings):
-            # Insert with only the columns that exist in clinical_knowledge table
-            supabase.table('clinical_knowledge').insert({
+            # Insert matching the schema: title, source_path, page_no, chunk_index, content, embedding, meta
+            supabase.table('clinical_kb').insert({
+                'title': filename,
+                'source_path': pdf_path,
+                'page_no': chunk['page_no'],
+                'chunk_index': chunk['chunk_index'],
                 'content': chunk['content'],
                 'embedding': embedding,
-                'metadata': {
-                    'title': filename,
-                    'source_path': pdf_path,
-                    'page_no': chunk['page_no'],
-                    'chunk_index': chunk['chunk_index'],
-                    'source': filename
+                'meta': {
+                    'source': filename,
+                    'total_chunks': len(all_chunks)
                 }
             }).execute()
             inserted += 1
@@ -143,9 +144,9 @@ def load_all_pdfs(directory: str, use_openai: bool = True, clear_existing: bool 
     # Clear existing data if requested
     if clear_existing:
         print("Clearing existing clinical knowledge base...")
-        supabase = get_supabase_client()
+        supabase = get_supabase_admin_client()
         try:
-            supabase.table('clinical_knowledge').delete().neq('id', 0).execute()
+            supabase.table('clinical_kb').delete().neq('id', 0).execute()
             print("   OK Cleared\n")
         except Exception as e:
             print(f"   WARNING Could not clear: {e}\n")
