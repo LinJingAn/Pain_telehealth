@@ -71,14 +71,14 @@ def get_or_create_session(db, user_id: str) -> int:
     
     # Try to get latest session for user
     result = supabase.table('chat_sessions') \
-        .select('id') \
+        .select('session_id') \
         .eq('user_id', user_id) \
         .order('created_at', desc=True) \
         .limit(1) \
         .execute()
     
     if result.data and len(result.data) > 0:
-        return result.data[0]['id']
+        return result.data[0]['session_id']
     
     # Create new session
     new_session = supabase.table('chat_sessions') \
@@ -88,7 +88,7 @@ def get_or_create_session(db, user_id: str) -> int:
         }) \
         .execute()
     
-    return new_session.data[0]['id']
+    return new_session.data[0]['session_id']
 
 
 def get_conversation_state(db, session_id: int) -> Dict[str, Any]:
@@ -106,7 +106,7 @@ def get_conversation_state(db, session_id: int) -> Dict[str, Any]:
     
     result = supabase.table('chat_sessions') \
         .select('conversation_state') \
-        .eq('id', session_id) \
+        .eq('session_id', session_id) \
         .single() \
         .execute()
     
@@ -136,7 +136,7 @@ def update_conversation_state(db, session_id: int, state: Dict[str, Any]) -> Non
             'conversation_state': state,
             'updated_at': datetime.utcnow().isoformat()
         }) \
-        .eq('id', session_id) \
+        .eq('session_id', session_id) \
         .execute()
 
 
@@ -198,7 +198,7 @@ def get_conversation_history(
     
     result = supabase.table('chat_messages') \
         .select('role, content, created_at, metadata') \
-        .eq('id', session_id) \
+        .eq('session_id', session_id) \
         .order('created_at', desc=False) \
         .limit(limit) \
         .execute()
@@ -236,7 +236,7 @@ def get_session_info(session_id: int) -> Optional[Dict[str, Any]]:
     
     result = supabase.table('chat_sessions') \
         .select('*') \
-        .eq('id', session_id) \
+        .eq('session_id', session_id) \
         .single() \
         .execute()
     
@@ -279,13 +279,13 @@ def delete_session(session_id: int) -> bool:
     # Delete messages first (cascade should handle this, but being explicit)
     supabase.table('chat_messages') \
         .delete() \
-        .eq('id', session_id) \
+        .eq('session_id', session_id) \
         .execute()
     
     # Delete session
     supabase.table('chat_sessions') \
         .delete() \
-        .eq('id', session_id) \
+        .eq('session_id', session_id) \
         .execute()
     
     return True
@@ -349,7 +349,7 @@ def check_database_connection() -> bool:
     try:
         supabase = get_supabase_client()
         # Try a simple query
-        result = supabase.table('chat_sessions').select('id').limit(1).execute()
+        result = supabase.table('chat_sessions').select('session_id').limit(1).execute()
         return True
     except Exception as e:
         print(f"Database connection error: {e}")
