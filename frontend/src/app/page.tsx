@@ -277,8 +277,10 @@ export default function Home() {
 
   useEffect(() => {
     async function showWelcome() {
+      // Only show welcome message once when shouldShowWelcome is explicitly set to true
       if (shouldShowWelcome && !isInitializing && !welcomeShownRef.current && chatLog.length === 0) {
         welcomeShownRef.current = true;
+        setShouldShowWelcome(false); // Immediately clear to prevent re-triggering
         setLoading(true);
         botReplyAddedRef.current = false;
         
@@ -292,7 +294,6 @@ export default function Home() {
         await typeEffect(welcomeText);
         
         setLoading(false);
-        setShouldShowWelcome(false);
       }
     }
     showWelcome();
