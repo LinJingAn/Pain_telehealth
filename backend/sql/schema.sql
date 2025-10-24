@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS clinical_kb (
 CREATE INDEX IF NOT EXISTS idx_clinical_kb_embedding ON clinical_kb USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);
 CREATE INDEX IF NOT EXISTS idx_clinical_kb_source ON clinical_kb(source_path);
 CREATE TABLE IF NOT EXISTS chat_sessions (
-    id BIGSERIAL PRIMARY KEY,
+    session_id BIGSERIAL PRIMARY KEY,
     created_at TIMESTAMPTZ DEFAULT now(),
     patient_name TEXT,
     mvi_score INT DEFAULT 0,
@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS chat_sessions (
 );
 CREATE TABLE IF NOT EXISTS chat_messages (
     id BIGSERIAL PRIMARY KEY,
-    session_id BIGINT REFERENCES chat_sessions(id) ON DELETE CASCADE,
+    session_id BIGINT REFERENCES chat_sessions(session_id) ON DELETE CASCADE,
     ts TIMESTAMPTZ DEFAULT now(),
     role TEXT,
     content TEXT
@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS narratives (
 -- SMART goals table
 CREATE TABLE IF NOT EXISTS smart_goals (
     id BIGSERIAL PRIMARY KEY,
-    session_id BIGINT REFERENCES chat_sessions(id) ON DELETE CASCADE,
+    session_id BIGINT REFERENCES chat_sessions(session_id) ON DELETE CASCADE,
     treatment_id VARCHAR(64),  -- Reference to CARTAO_XX
     narrative_id VARCHAR(64),  -- Reference to Nxx
     goal_text TEXT NOT NULL,
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS smart_goals (
 -- Digital diary entries table
 CREATE TABLE IF NOT EXISTS diary_entries (
     id BIGSERIAL PRIMARY KEY,
-    session_id BIGINT REFERENCES chat_sessions(id) ON DELETE CASCADE,
+    session_id BIGINT REFERENCES chat_sessions(session_id) ON DELETE CASCADE,
     entry_date DATE NOT NULL,
     pain_intensity INT CHECK (pain_intensity >= 0 AND pain_intensity <= 10),
     triggers TEXT,
@@ -100,7 +100,7 @@ CREATE INDEX IF NOT EXISTS idx_diary_entries_session ON diary_entries(session_id
 -- Diary summaries table (weekly/monthly summaries)
 CREATE TABLE IF NOT EXISTS diary_summaries (
     id BIGSERIAL PRIMARY KEY,
-    session_id BIGINT REFERENCES chat_sessions(id) ON DELETE CASCADE,
+    session_id BIGINT REFERENCES chat_sessions(session_id) ON DELETE CASCADE,
     summary_type VARCHAR(32) NOT NULL,  -- 'weekly', 'monthly'
     start_date DATE NOT NULL,
     end_date DATE NOT NULL,
@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS motivational_messages (
 -- MCR (Medical Conversation Response) mappings table
 CREATE TABLE IF NOT EXISTS mcr_mappings (
     id BIGSERIAL PRIMARY KEY,
-    session_id BIGINT REFERENCES chat_sessions(id) ON DELETE CASCADE,
+    session_id BIGINT REFERENCES chat_sessions(session_id) ON DELETE CASCADE,
     message_id BIGINT REFERENCES chat_messages(id) ON DELETE CASCADE,
     narrative_id VARCHAR(64),
     treatment_id VARCHAR(64),
