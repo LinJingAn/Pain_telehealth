@@ -1,378 +1,265 @@
-"""
-Pain Telehealth - Database Layer (Supabase)
-All database operations using Supabase Python client
-"""
 from typing import Optional, Dict, Any, List
-from datetime import datetime
 import json
+from psycopg2.extras import RealDictCursor
+from psycopg2.pool import SimpleConnectionPool
+import bcrypt
+from contextlib import contextmanager
 
-from app.core.supabase_client import get_supabase_client, get_supabase_admin_client
+from app.core.config import settings
 
-
-# ============================================================================
-# Database Client
-# ============================================================================
-
-def get_db():
-    """
-    Get Supabase client for database operations.
-    This is a dependency injection function for FastAPI.
-    """
-    return get_supabase_client()
+_connection_pool: Optional[SimpleConnectionPool] = None
 
 
-def get_admin_db():
-    """
-    Get Supabase admin client for privileged operations.
-    Use with caution - has full database access.
-    """
-    return get_supabase_admin_client()
-
-
-# ============================================================================
-# User Operations
-# ============================================================================
-
-def get_or_create_user(db, email: str) -> str:
-    """
-    Get or create user by email.
+def get_connection_pool() -> SimpleConnectionPool:
+    global _connection_pool
     
-    Note: This uses Supabase Auth, not the users table directly.
-    See supabase_client.py for implementation.
+    if _connection_pool is None:
+        _connection_pool = SimpleConnectionPool(
+            minconn=1,
+            maxconn=10,
+            dsn=settings.database_url
+        )
     
-    Args:
-        db: Supabase client (not used, kept for compatibility)
-        email: User email address
+    return _connection_pool
+
+
+@contextmanager
+def get_db_connection():
+    pool = get_connection_pool()
+    conn = pool.getconn()
+    
+    try:
+        yield conn
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        raise e
+    finally:
+        pool.putconn(conn)
+
+
+@contextmanager
+def get_db_cursor(cursor_factory=RealDictCursor):
+    with get_db_connection() as conn:
+        cursor = conn.cursor(cursor_factory=cursor_factory)
+        try:
+            yield cursor
+        finally:
+            cursor.close()
+
+
+def hash_password(password: str) -> str:
+    salt = bcrypt.gensalt()
+    hashed = bcrypt.hashpw(password.encode('utf-8'), salt)
+    return hashed.decode('utf-8')
+
+
+def verify_password(password: str, hashed: str) -> bool:
+    return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
+
+
+def create_user(email: str, password: str, full_name: Optional[str] = None) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        cur.execute("SELECT user_id FROM users WHERE email = %s", (email,))
+        if cur.fetchone():
+            raise ValueError(f"User with email {email} already exists")
         
-    Returns:
-        User ID (UUID as string)
-    """
-    from app.core.supabase_client import get_or_create_user_by_email
-    return get_or_create_user_by_email(email)
-
-
-# ============================================================================
-# Session Operations
-# ============================================================================
-
-def get_or_create_session(db, user_id: str) -> int:
-    """
-    Get or create chat session for user.
-    Returns the latest session or creates a new one.
-    
-    Args:
-        db: Supabase client (not used, kept for compatibility)
-        user_id: User ID (UUID)
+        password_hash = hash_password(password)
         
-    Returns:
-        Session ID (integer)
-    """
-    # Use admin client to bypass RLS for server-side operations
-    supabase = get_supabase_admin_client()
-    
-    # Try to get latest session for user
-    result = supabase.table('chat_sessions') \
-        .select('session_id') \
-        .eq('user_id', user_id) \
-        .order('created_at', desc=True) \
-        .limit(1) \
-        .execute()
-    
-    if result.data and len(result.data) > 0:
-        return result.data[0]['session_id']
-    
-    # Create new session (use session_state to match schema)
-    new_session = supabase.table('chat_sessions') \
-        .insert({
-            'user_id': user_id,
-            'session_state': {}
-        }) \
-        .execute()
-    
-    return new_session.data[0]['session_id']
-
-
-def get_conversation_state(db, session_id: int) -> Dict[str, Any]:
-    """
-    Get conversation state for a session.
-    
-    Args:
-        db: Supabase client (not used, kept for compatibility)
-        session_id: Session ID
+        cur.execute("""
+            INSERT INTO users (email, password_hash, full_name, created_at)
+            VALUES (%s, %s, %s, NOW())
+            RETURNING user_id, email, full_name, created_at
+        """, (email, password_hash, full_name))
         
-    Returns:
-        Conversation state dictionary
-    """
-    # Use admin client for server-side operations
-    supabase = get_supabase_admin_client()
-    
-    result = supabase.table('chat_sessions') \
-        .select('session_state') \
-        .eq('session_id', session_id) \
-        .single() \
-        .execute()
-    
-    if result.data:
-        state = result.data.get('session_state', {})
-        # Ensure state is a dict
-        if isinstance(state, str):
-            state = json.loads(state)
-        return state or {}
-    
-    return {}
+        user = cur.fetchone()
+        return dict(user)
 
 
-def update_conversation_state(db, session_id: int, state: Dict[str, Any]) -> None:
-    """
-    Update conversation state for a session.
-    
-    Args:
-        db: Supabase client (not used, kept for compatibility)
-        session_id: Session ID
-        state: New conversation state
-    """
-    # Use admin client for server-side operations
-    supabase = get_supabase_admin_client()
-    
-    supabase.table('chat_sessions') \
-        .update({
-            'session_state': state
-        }) \
-        .eq('session_id', session_id) \
-        .execute()
+def authenticate_user(email: str, password: str) -> Optional[Dict[str, Any]]:
+    with get_db_cursor() as cur:
+        cur.execute("""
+            SELECT user_id, email, password_hash, full_name, created_at
+            FROM users
+            WHERE email = %s
+        """, (email,))
+        
+        user = cur.fetchone()
+        
+        if not user:
+            return None
+        
+        if not verify_password(password, user['password_hash']):
+            return None
+        
+        return {
+            'user_id': user['user_id'],
+            'email': user['email'],
+            'full_name': user['full_name'],
+            'created_at': user['created_at']
+        }
 
 
-# ============================================================================
-# Message Operations
-# ============================================================================
+def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
+    with get_db_cursor() as cur:
+        cur.execute("""
+            SELECT user_id, email, full_name, created_at
+            FROM users
+            WHERE email = %s
+        """, (email,))
+        
+        user = cur.fetchone()
+        return dict(user) if user else None
+
+
+def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
+    with get_db_cursor() as cur:
+        cur.execute("""
+            SELECT user_id, email, full_name, created_at
+            FROM users
+            WHERE user_id = %s
+        """, (user_id,))
+        
+        user = cur.fetchone()
+        return dict(user) if user else None
+
+
+def get_or_create_user_by_email(email: str, default_password: str = "changeme123") -> str:
+    user = get_user_by_email(email)
+    
+    if user:
+        return str(user['user_id'])
+    
+    new_user = create_user(email, default_password)
+    return str(new_user['user_id'])
+
+
+def get_or_create_session(user_id: str, patient_name: Optional[str] = None) -> int:
+    with get_db_cursor() as cur:
+        cur.execute("""
+            SELECT id FROM chat_sessions
+            WHERE user_id = %s
+            ORDER BY created_at DESC
+            LIMIT 1
+        """, (user_id,))
+        
+        session = cur.fetchone()
+        
+        if session:
+            return session['id']
+        
+        cur.execute("""
+            INSERT INTO chat_sessions (user_id, patient_name, created_at, updated_at, conversation_state)
+            VALUES (%s, %s, NOW(), NOW(), '{}'::jsonb)
+            RETURNING id
+        """, (user_id, patient_name))
+        
+        new_session = cur.fetchone()
+        return new_session['id']
+
+
+def get_conversation_state(session_id: int) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        cur.execute("""
+            SELECT conversation_state
+            FROM chat_sessions
+            WHERE id = %s
+        """, (session_id,))
+        
+        result = cur.fetchone()
+        
+        if not result:
+            return {}
+        
+        return result['conversation_state'] or {}
+
+
+def update_conversation_state(session_id: int, state: Dict[str, Any]) -> bool:
+    with get_db_cursor() as cur:
+        cur.execute("""
+            UPDATE chat_sessions
+            SET conversation_state = %s::jsonb,
+                updated_at = NOW()
+            WHERE id = %s
+        """, (json.dumps(state), session_id))
+        
+        return cur.rowcount > 0
+
+
+def delete_session(session_id: int) -> bool:
+    with get_db_cursor() as cur:
+        cur.execute("""
+            DELETE FROM chat_sessions
+            WHERE id = %s
+        """, (session_id,))
+        
+        return cur.rowcount > 0
+
 
 def save_message(
-    db,
     session_id: int,
     role: str,
     content: str,
     metadata: Optional[Dict[str, Any]] = None
 ) -> int:
-    """
-    Save a chat message.
-    
-    Args:
-        db: Supabase client (not used, kept for compatibility)
-        session_id: Session ID
-        role: Message role ('user' or 'assistant')
-        content: Message content
-        metadata: Optional metadata (ignored, schema doesn't have this column)
+    with get_db_cursor() as cur:
+        cur.execute("""
+            INSERT INTO chat_messages (session_id, role, content, metadata, created_at)
+            VALUES (%s, %s, %s, %s::jsonb, NOW())
+            RETURNING message_id
+        """, (session_id, role, content, json.dumps(metadata or {})))
         
-    Returns:
-        Message ID
-    """
-    # Use admin client for server-side operations
-    supabase = get_supabase_admin_client()
-    
-    result = supabase.table('chat_messages') \
-        .insert({
-            'session_id': session_id,
-            'role': role,
-            'content': content
-        }) \
-        .execute()
-    
-    return result.data[0]['id']
+        result = cur.fetchone()
+        return result['message_id']
 
 
 def get_conversation_history(
-    db,
     session_id: int,
-    limit: int = 20
+    limit: int = 10
 ) -> List[Dict[str, Any]]:
-    """
-    Get conversation history for a session.
-    
-    Args:
-        db: Supabase client (not used, kept for compatibility)
-        session_id: Session ID
-        limit: Maximum number of messages to return
+    with get_db_cursor() as cur:
+        cur.execute("""
+            SELECT role, content, created_at
+            FROM chat_messages
+            WHERE session_id = %s
+            ORDER BY created_at DESC
+            LIMIT %s
+        """, (session_id, limit))
         
-    Returns:
-        List of messages (oldest first) with 'text' field for frontend compatibility
-    """
-    # Use admin client for server-side operations
-    supabase = get_supabase_admin_client()
-    
-    result = supabase.table('chat_messages') \
-        .select('role, content, created_at') \
-        .eq('session_id', session_id) \
-        .order('created_at', desc=False) \
-        .limit(limit) \
-        .execute()
-    
-    # Map 'content' to 'text' for frontend compatibility
-    if result.data:
-        return [
-            {
-                'role': msg['role'],
-                'text': msg['content'],  # Map content → text
-                'created_at': msg['created_at']
-            }
-            for msg in result.data
-        ]
-    
-    return []
-
-
-# ============================================================================
-# Admin Operations (for debugging/monitoring)
-# ============================================================================
-
-def get_session_info(session_id: int) -> Optional[Dict[str, Any]]:
-    """
-    Get full session information (admin only).
-    
-    Args:
-        session_id: Session ID
-        
-    Returns:
-        Session info or None
-    """
-    supabase = get_supabase_admin_client()
-    
-    result = supabase.table('chat_sessions') \
-        .select('*') \
-        .eq('session_id', session_id) \
-        .single() \
-        .execute()
-    
-    return result.data if result.data else None
-
-
-def get_user_sessions(user_id: str) -> List[Dict[str, Any]]:
-    """
-    Get all sessions for a user (admin only).
-    
-    Args:
-        user_id: User ID (UUID)
-        
-    Returns:
-        List of sessions
-    """
-    supabase = get_supabase_admin_client()
-    
-    result = supabase.table('chat_sessions') \
-        .select('*') \
-        .eq('user_id', user_id) \
-        .order('created_at', desc=True) \
-        .execute()
-    
-    return result.data if result.data else []
-
-
-def delete_session(session_id: int) -> bool:
-    """
-    Delete a session and all its messages (admin only).
-    
-    Args:
-        session_id: Session ID
-        
-    Returns:
-        True if successful
-    """
-    supabase = get_supabase_admin_client()
-    
-    # Delete messages first (cascade should handle this, but being explicit)
-    supabase.table('chat_messages') \
-        .delete() \
-        .eq('session_id', session_id) \
-        .execute()
-    
-    # Delete session
-    supabase.table('chat_sessions') \
-        .delete() \
-        .eq('session_id', session_id) \
-        .execute()
-    
-    return True
-
-
-# ============================================================================
-# Legacy Compatibility (for existing code)
-# ============================================================================
-
-# These are kept for backward compatibility with existing code
-# that expects SQLAlchemy session objects
-
-class SupabaseSessionWrapper:
-    """
-    Wrapper to make Supabase client compatible with SQLAlchemy-style code.
-    This allows gradual migration of existing code.
-    """
-    
-    def __init__(self):
-        self.client = get_supabase_client()
-    
-    def execute(self, *args, **kwargs):
-        """Compatibility method - not used with Supabase"""
-        raise NotImplementedError("Use Supabase client methods directly")
-    
-    def commit(self):
-        """Compatibility method - Supabase auto-commits"""
-        pass
-    
-    def rollback(self):
-        """Compatibility method - not supported in Supabase client"""
-        pass
-    
-    def close(self):
-        """Compatibility method - Supabase client is stateless"""
-        pass
-
-
-# ============================================================================
-# Database Initialization
-# ============================================================================
-
-def init_database():
-    """
-    Initialize database schema in Supabase.
-    
-    Note: Supabase schema should be created via SQL migrations or dashboard.
-    This function is kept for compatibility but does nothing.
-    """
-    print("Database initialization skipped - use Supabase dashboard or SQL migrations")
-    print("Schema file: sql/schema.sql")
+        messages = cur.fetchall()
+        return [dict(msg) for msg in reversed(messages)]
 
 
 def check_database_connection() -> bool:
-    """
-    Check if Supabase connection is working.
-    
-    Returns:
-        True if connection is successful
-    """
     try:
-        supabase = get_supabase_admin_client()
-        # Try a simple query
-        result = supabase.table('chat_sessions').select('session_id').limit(1).execute()
-        return True
+        with get_db_cursor() as cur:
+            cur.execute("SELECT 1")
+            return True
     except Exception as e:
-        print(f"Database connection error: {e}")
+        print(f"Database connection check failed: {e}")
         return False
 
 
-# ============================================================================
-# Export commonly used functions
-# ============================================================================
+def get_database_stats() -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        cur.execute("SELECT COUNT(*) as count FROM users")
+        user_count = cur.fetchone()['count']
+        
+        cur.execute("SELECT COUNT(*) as count FROM chat_sessions")
+        session_count = cur.fetchone()['count']
+        
+        cur.execute("SELECT COUNT(*) as count FROM chat_messages")
+        message_count = cur.fetchone()['count']
+        
+        cur.execute("SELECT COUNT(*) as count FROM clinical_kb")
+        kb_count = cur.fetchone()['count']
+        
+        return {
+            'users': user_count,
+            'sessions': session_count,
+            'messages': message_count,
+            'clinical_knowledge': kb_count,
+            'database': 'PostgreSQL',
+            'status': 'connected'
+        }
 
-__all__ = [
-    'get_db',
-    'get_admin_db',
-    'get_or_create_user',
-    'get_or_create_session',
-    'get_conversation_state',
-    'update_conversation_state',
-    'save_message',
-    'get_conversation_history',
-    'get_session_info',
-    'get_user_sessions',
-    'delete_session',
-    'check_database_connection',
-]

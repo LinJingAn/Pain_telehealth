@@ -1,11 +1,5 @@
-"""
-Pain Telehealth - Treatment Recommendation Engine
-Maps pain profiles to T-xx treatment cards with conditional logic
-"""
 from typing import Dict, List, Any, Optional
 
-
-# Treatment Cards Database
 TREATMENT_CARDS = {
     'T01': {
         'id': 'T01',
@@ -14,7 +8,7 @@ TREATMENT_CARDS = {
         'description_pt': 'Compreender como a dor funciona no cérebro e no corpo',
         'description_en': 'Understanding how pain works in the brain and body',
         'focus': ['nociplastic', 'all'],
-        'always_for': ['D-02']  # Quick fix belief always needs education
+        'always_for': ['D-02']
     },
     'T02': {
         'id': 'T02',
@@ -32,7 +26,7 @@ TREATMENT_CARDS = {
         'description_pt': 'Retomar atividades temidas de forma gradual e segura',
         'description_en': 'Gradually and safely resume feared activities',
         'focus': ['nociplastic', 'fear'],
-        'always_for': ['D-03']  # Fear/avoidance always needs exposure
+        'always_for': ['D-03']
     },
     'T04': {
         'id': 'T04',
@@ -41,7 +35,7 @@ TREATMENT_CARDS = {
         'description_pt': 'Identificar e modificar pensamentos catastróficos sobre a dor',
         'description_en': 'Identify and modify catastrophic thoughts about pain',
         'focus': ['nociplastic', 'catastrophizing'],
-        'always_for': ['D-04']  # Catastrophizing always needs cognitive work
+        'always_for': ['D-04']
     },
     'T05': {
         'id': 'T05',
@@ -50,7 +44,7 @@ TREATMENT_CARDS = {
         'description_pt': 'Distribuir atividades de forma equilibrada ao longo do dia/semana',
         'description_en': 'Distribute activities evenly throughout the day/week',
         'focus': ['all'],
-        'always_for': ['D-05']  # Pacing issues always need pacing training
+        'always_for': ['D-05']
     },
     'T06': {
         'id': 'T06',
@@ -59,7 +53,7 @@ TREATMENT_CARDS = {
         'description_pt': 'Programa estruturado de fortalecimento e função',
         'description_en': 'Structured strengthening and function program',
         'focus': ['nociceptive', 'movement'],
-        'always_for': ['D-06']  # Movement issues always need exercise
+        'always_for': ['D-06']
     },
     'T07': {
         'id': 'T07',
@@ -68,7 +62,7 @@ TREATMENT_CARDS = {
         'description_pt': 'Práticas de regulação do sistema nervoso e redução de estresse',
         'description_en': 'Nervous system regulation and stress reduction practices',
         'focus': ['nociplastic', 'stress'],
-        'always_for': ['D-07']  # Mind/emotions always need mind-body
+        'always_for': ['D-07']
     },
     'T08': {
         'id': 'T08',
@@ -77,7 +71,7 @@ TREATMENT_CARDS = {
         'description_pt': 'Estratégias definidas para lidar com picos de dor',
         'description_en': 'Defined strategies to handle pain spikes',
         'focus': ['all'],
-        'always_for': ['D-08']  # Crisis management always needs crisis plan
+        'always_for': ['D-08']
     },
     'T09': {
         'id': 'T09',
@@ -104,19 +98,14 @@ TREATMENT_CARDS = {
         'description_pt': 'Avaliar e otimizar medicações atuais',
         'description_en': 'Evaluate and optimize current medications',
         'focus': ['nociceptive', 'neuropathic'],
-        'always_for': ['D-02'],  # Quick fix belief needs med review
+        'always_for': ['D-02'],
         'conditional': True
     }
 }
 
 
 class TreatmentRecommender:
-    """
-    Treatment recommendation engine that maps pain profiles to treatment cards.
-    """
-    
     def __init__(self):
-        """Initialize the treatment recommender"""
         self.treatment_cards = TREATMENT_CARDS
     
     def get_recommendations(
@@ -125,37 +114,22 @@ class TreatmentRecommender:
         iasp_assessment: Dict[str, Any],
         language: str = "pt"
     ) -> Dict[str, List[Dict]]:
-        """
-        Get treatment recommendations based on combined assessment.
-        
-        Args:
-            dt_assessment: Decision Tree assessment
-            iasp_assessment: IASP mechanism assessment
-            language: Output language
-            
-        Returns:
-            Dictionary with 'always' and 'conditional' treatment lists
-        """
         always_treatments = []
         conditional_treatments = []
         
-        # Get category and mechanism
         primary_category = dt_assessment.get('primary_category', '')
         primary_mechanism = iasp_assessment.get('primary_mechanism', '')
         is_mixed = iasp_assessment.get('is_mixed', False)
         scores = iasp_assessment.get('scores', {})
         
-        # Process Decision Tree treatment cards (section 8 from categories)
         dt_treatments = dt_assessment.get('treatment_cards', {})
         
-        # Always treatments from DT
         for card_id in dt_treatments.get('always', []):
             if card_id in self.treatment_cards:
                 card = self._format_card(card_id, language)
                 card['reason'] = f"Requerido para {dt_assessment.get('category_name', '')}"
                 always_treatments.append(card)
         
-        # Conditional treatments from DT
         for cond in dt_treatments.get('conditional', []):
             card_id = cond.get('then') if isinstance(cond, dict) else cond
             condition = cond.get('if', 'condição específica') if isinstance(cond, dict) else ''
@@ -165,22 +139,18 @@ class TreatmentRecommender:
                 card['reason'] = f"Recomendado devido a: {condition}"
                 conditional_treatments.append(card)
         
-        # Add IASP mechanism-based treatments
         mechanism_treatments = self._get_mechanism_treatments(
             primary_mechanism, is_mixed, scores, language
         )
         
-        # Merge always treatments
         for treatment in mechanism_treatments['always']:
             if not any(t['id'] == treatment['id'] for t in always_treatments):
                 always_treatments.append(treatment)
         
-        # Merge conditional treatments
         for treatment in mechanism_treatments['conditional']:
             if not any(t['id'] == treatment['id'] for t in conditional_treatments):
                 conditional_treatments.append(treatment)
         
-        # Ensure education is always first
         always_treatments = self._prioritize_treatments(always_treatments)
         
         return {
@@ -195,11 +165,9 @@ class TreatmentRecommender:
         scores: Dict[str, float],
         language: str
     ) -> Dict[str, List[Dict]]:
-        """Get treatments based on IASP mechanism"""
         always = []
         conditional = []
         
-        # Nociceptive mechanism
         if mechanism == 'nociceptive' or (is_mixed and scores.get('nociceptive', 0) >= 3):
             card = self._format_card('T06', language)
             card['reason'] = 'Dor nociceptiva se beneficia de exercício terapêutico'
@@ -209,7 +177,6 @@ class TreatmentRecommender:
             card['reason'] = 'Considerar medicação não-opioide para dor nociceptiva'
             conditional.append(card)
         
-        # Neuropathic mechanism
         if mechanism == 'neuropathic' or (is_mixed and scores.get('neuropathic', 0) >= 3):
             card = self._format_card('T11', language)
             card['reason'] = 'Dor neuropática pode requerer medicação específica'
@@ -219,7 +186,6 @@ class TreatmentRecommender:
             card['reason'] = 'Componente neuropático pode gerar pensamentos catastróficos'
             conditional.append(card)
         
-        # Nociplastic mechanism
         if mechanism == 'nociplastic' or (is_mixed and scores.get('nociplastic', 0) >= 3):
             card = self._format_card('T01', language)
             card['reason'] = 'Educação essencial para dor nociplástica'
@@ -233,7 +199,6 @@ class TreatmentRecommender:
             card['reason'] = 'Exposição graduada ajuda a reduzir sensibilização'
             conditional.append(card)
         
-        # Mixed mechanism - ensure comprehensive approach
         if is_mixed:
             card = self._format_card('T05', language)
             card['reason'] = 'Pacing é crucial para dor mista'
@@ -242,7 +207,6 @@ class TreatmentRecommender:
         return {'always': always, 'conditional': conditional}
     
     def _format_card(self, card_id: str, language: str) -> Dict[str, str]:
-        """Format a treatment card for output"""
         card = self.treatment_cards.get(card_id, {})
         
         name_key = f'name_{language}'
@@ -252,11 +216,10 @@ class TreatmentRecommender:
             'id': card_id,
             'name': card.get(name_key, card.get('name_pt', '')),
             'description': card.get(desc_key, card.get('description_pt', '')),
-            'reason': ''  # Will be filled by caller
+            'reason': ''
         }
     
     def _prioritize_treatments(self, treatments: List[Dict]) -> List[Dict]:
-        """Sort treatments by priority"""
         priority_order = ['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10', 'T11']
         
         def get_priority(treatment):
@@ -269,7 +232,6 @@ class TreatmentRecommender:
         return sorted(treatments, key=get_priority)
     
     def get_treatment_card_details(self, card_id: str, language: str = "pt") -> Optional[Dict]:
-        """Get detailed information about a specific treatment card"""
         if card_id not in self.treatment_cards:
             return None
         
@@ -287,25 +249,18 @@ class TreatmentRecommender:
         }
 
 
-# Convenience function for profile generator
 def get_treatment_recommendations(
     dt_assessment: Dict[str, Any],
     iasp_assessment: Dict[str, Any],
     language: str = "pt"
 ) -> Dict[str, List[Dict]]:
-    """
-    Convenience function to get treatment recommendations.
-    Used by PainProfileGenerator.
-    """
     recommender = TreatmentRecommender()
     return recommender.get_recommendations(dt_assessment, iasp_assessment, language)
 
 
-# Singleton instance
 _treatment_recommender_instance = None
 
 def get_treatment_recommender() -> TreatmentRecommender:
-    """Get or create singleton treatment recommender instance"""
     global _treatment_recommender_instance
     if _treatment_recommender_instance is None:
         _treatment_recommender_instance = TreatmentRecommender()

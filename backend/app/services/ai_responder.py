@@ -1,17 +1,3 @@
-"""
-Pain Telehealth - AI-Powered Conversational Responder
-
-This module replaces rigid rule-based responses with intelligent,
-context-aware responses using OpenAI + RAG.
-
-Key Features:
-1. Understands user's actual question/concern
-2. Retrieves relevant clinical knowledge from vectorDB
-3. Generates appropriate response with OpenAI
-4. Proactively guides conversation toward Pain Profile (if chronic)
-5. Asks open-ended questions to understand patient better
-"""
-
 from typing import Dict, Any, Optional, Tuple
 from langchain_openai import ChatOpenAI
 from langchain.schema import SystemMessage, HumanMessage
@@ -20,21 +6,7 @@ from app.core.config import settings
 from app.knowledge.rag_engine import query_clinical_knowledge, get_llm
 
 
-# ============================================================================
-# System Prompts for Different Conversation Stages
-# ============================================================================
-
 def get_system_prompt(conversation_state: Dict[str, Any], language: str = "pt") -> str:
-    """
-    Get appropriate system prompt based on conversation state.
-    
-    Args:
-        conversation_state: Current conversation state
-        language: Response language
-        
-    Returns:
-        System prompt for OpenAI
-    """
     module = conversation_state.get("module", 1)
     empathy_shown = conversation_state.get("empathy_shown", False)
     pain_type = conversation_state.get("pain_type", "unknown")
@@ -68,9 +40,7 @@ IMPORTANTE - DETECTAR TIPO DE MENSAGEM:
 
 """
         
-        # Add stage-specific guidance
         if module == 1:
-            # Initial assessment
             if not empathy_shown:
                 base_prompt += """
 SITUAÇÃO ATUAL: Primeira interação com o paciente.
@@ -153,7 +123,6 @@ IMPORTANT - DETECT MESSAGE TYPE:
 
 """
         
-        # Add stage-specific guidance (similar structure in English)
         if module == 1:
             if not empathy_shown:
                 base_prompt += """
@@ -164,41 +133,19 @@ ACTION:
 - If they ALREADY mentioned pain: Ask "What symptoms are you currently experiencing?"
 - Be natural and empathetic, not robotic
 """
-        # ... (similar translations for other stages)
     
     return base_prompt
 
-
-# ============================================================================
-# Main AI Response Generator
-# ============================================================================
 
 def generate_ai_response(
     user_message: str,
     conversation_state: Dict[str, Any],
     language: str = "pt"
 ) -> Tuple[str, Dict[str, Any]]:
-    """
-    Generate AI-powered response that:
-    1. Understands user's actual message
-    2. Retrieves relevant clinical knowledge
-    3. Responds appropriately and naturally
-    4. Guides conversation toward Pain Profile goal
     
-    Args:
-        user_message: User's message
-        conversation_state: Current conversation state
-        language: Response language
-        
-    Returns:
-        (bot_response, updated_state)
-    """
-    
-    # 1. Retrieve relevant clinical knowledge from vectorDB
     pain_type = conversation_state.get("pain_type", "general")
     context_docs = query_clinical_knowledge(user_message, pain_type, top_k=3)
     
-    # Build context from retrieved documents
     context_text = ""
     if context_docs:
         context_text = "\n\n".join([
@@ -206,19 +153,15 @@ def generate_ai_response(
             for i, doc in enumerate(context_docs[:2])
         ])
     
-    # 2. Get appropriate system prompt based on conversation stage
     system_prompt = get_system_prompt(conversation_state, language)
     
-    # Add context if available
     if context_text:
         system_prompt += f"\n\nCONHECIMENTO CLÍNICO DISPONÍVEL:\n{context_text}"
     
-    # 3. Add conversation history context
     conversation_summary = build_conversation_summary(conversation_state)
     if conversation_summary:
         system_prompt += f"\n\nCONTEXTO DA CONVERSA:\n{conversation_summary}"
     
-    # 4. Generate response with OpenAI
     try:
         llm = get_llm()
         
@@ -230,7 +173,6 @@ def generate_ai_response(
         response = llm.invoke(messages)
         bot_response = response.content.strip()
         
-        # 5. Update conversation state based on response
         updated_state = update_state_from_response(
             user_message,
             bot_response,
@@ -241,7 +183,6 @@ def generate_ai_response(
     
     except Exception as e:
         print(f"AI response generation error: {e}")
-        # Fallback to safe default
         if language == "pt":
             fallback = "Entendo sua preocupação. Pode me contar mais sobre sua situação?"
         else:
@@ -250,20 +191,7 @@ def generate_ai_response(
         return fallback, conversation_state
 
 
-# ============================================================================
-# Helper Functions
-# ============================================================================
-
 def build_conversation_summary(conversation_state: Dict[str, Any]) -> str:
-    """
-    Build a summary of conversation context for the LLM.
-    
-    Args:
-        conversation_state: Current state
-        
-    Returns:
-        Summary text
-    """
     parts = []
     
     if conversation_state.get("empathy_shown"):
@@ -297,18 +225,6 @@ def update_state_from_response(
     bot_response: str,
     conversation_state: Dict[str, Any]
 ) -> Dict[str, Any]:
-    """
-    Update conversation state based on user message and bot response.
-    Detects key signals like pain type, duration mentions, etc.
-    
-    Args:
-        user_message: User's message
-        bot_response: Bot's response
-        conversation_state: Current state
-        
-    Returns:
-        Updated state
-    """
     from app.services.module_1_empathy import detect_pain_location
     from app.services.module_2_conversion import (
         extract_duration_months,
@@ -320,35 +236,29 @@ def update_state_from_response(
     
     updated_state = conversation_state.copy()
     
-    # Detect pain location if not already set
     if not updated_state.get("pain_type"):
         pain_location = detect_pain_location(user_message)
         if pain_location:
             updated_state["pain_type"] = pain_location
     
-    # Mark empathy as shown after first interaction
     if not updated_state.get("empathy_shown"):
         updated_state["empathy_shown"] = True
     
-    # Detect pain type clarification (new vs ongoing)
     current_module = updated_state.get("module", 1)
     last_question = updated_state.get("last_question")
     
     if current_module == 1 and not last_question:
-        # First interaction, move to clarification stage
         updated_state["last_question"] = "pain_type_clarification"
         updated_state["module"] = 2
     
     elif current_module == 2:
         if last_question == "pain_type_clarification":
-            # Check if user indicated new or ongoing pain
             if indicates_new_pain(user_message):
                 updated_state["chronicity_answer"] = "acute"
             elif indicates_ongoing_pain(user_message):
                 updated_state["last_question"] = "duration"
         
         elif last_question == "duration":
-            # Check if duration was mentioned
             duration = extract_duration_months(user_message)
             if duration and duration >= 3:
                 updated_state["last_question"] = "chronicity_filter"
@@ -357,7 +267,6 @@ def update_state_from_response(
                 updated_state["chronicity_answer"] = "acute"
         
         elif last_question == "chronicity_filter":
-            # Check YES/NO answer
             if said_no(user_message):
                 updated_state["chronicity_answer"] = "no"
             elif said_yes(user_message):
@@ -367,20 +276,7 @@ def update_state_from_response(
     return updated_state
 
 
-# ============================================================================
-# Action Detection
-# ============================================================================
-
 def detect_action_from_state(conversation_state: Dict[str, Any]) -> Optional[str]:
-    """
-    Detect if any action should be triggered based on conversation state.
-    
-    Args:
-        conversation_state: Current state
-        
-    Returns:
-        Action string or None
-    """
     chronicity = conversation_state.get("chronicity_answer")
     
     if chronicity == "yes":

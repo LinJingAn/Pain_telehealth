@@ -1,186 +1,130 @@
-"""
-Pain Telehealth - Chat Routes (Clean Architecture)
-
-Main conversation endpoint using orchestrator
-"""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
-from typing import Optional
+from typing import Optional, Dict, Any
 
 from app.core.database import (
-    get_db,
+    get_or_create_session,
+    save_message,
     get_conversation_state,
     update_conversation_state,
-    save_message
+    get_conversation_history
 )
-from app.services.conversation_orchestrator import orchestrate_conversation
+from app.services.conversation_orchestrator import process_user_message
 
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 
-# ============================================================================
-# Request/Response Models
-# ============================================================================
-
 class ChatRequest(BaseModel):
-    """Chat message request"""
     session_id: int
     message: str
-    language: str = "pt"  # Default Portuguese
+    language: Optional[str] = "pt"
 
 
 class ChatResponse(BaseModel):
-    """Chat message response"""
-    response: str
     session_id: int
-    action: Optional[str] = None  # "open_pain_profile", "show_acute_tips", "emergency", etc.
+    user_message: str
+    bot_response: str
+    conversation_state: Dict[str, Any]
 
-
-# ============================================================================
-# Main Chat Endpoint
-# ============================================================================
 
 @router.post("/message", response_model=ChatResponse)
-def send_message(
-    request: ChatRequest,
-    db: Session = Depends(get_db)
-):
-    """
-    Main chat endpoint - orchestrates conversation flow.
-    
-    Flow:
-    1. Load conversation state
-    2. Save user message
-    3. Orchestrate response (modules + safety + RAG)
-    4. Save bot response
-    5. Update conversation state
-    6. Return response + action
-    
-    Args:
-        request: Chat request with session_id and message
-        db: Database session
-        
-    Returns:
-        Bot response with optional action
-    """
+def send_message(request: ChatRequest):
     try:
-        session_id = request.session_id
-        user_message = request.message.strip()
-        language = request.language
+        print(f"\n{'='*80}")
+        print(f"🔵 INCOMING REQUEST")
+        print(f"{'='*80}")
+        print(f"Method: POST")
+        print(f"URL: /chat/message")
+        print(f"Query Params: {{}}")
+        print(f"Client: 127.0.0.1")
+        print(f"Body: {{")
+        print(f'  "session_id": {request.session_id},')
+        print(f'  "message": "{request.message}",')
+        print(f'  "language": "{request.language}"')
+        print(f"}}")
         
-        if not user_message:
-            raise HTTPException(status_code=400, detail="Message cannot be empty")
-        
-        # ===== STEP 1: Load conversation state =====
-        conversation_state = get_conversation_state(db, session_id)
-        
-        # Increment message count
-        conversation_state["message_count"] = conversation_state.get("message_count", 0) + 1
-        
-        # ===== STEP 2: Save user message =====
         save_message(
-            db,
-            session_id=session_id,
+            session_id=request.session_id,
             role="user",
-            content=user_message
+            content=request.message
+        )
+
+        conversation_state = get_conversation_state(request.session_id)
+        
+        history = get_conversation_history(request.session_id, limit=10)
+        
+        bot_response, updated_state = process_user_message(
+            user_message=request.message,
+            conversation_state=conversation_state,
+            conversation_history=history,
+            language=request.language
         )
         
-        # ===== STEP 3: Orchestrate conversation =====
-        bot_response, updated_state, action = orchestrate_conversation(
-            user_message,
-            conversation_state,
-            language
-        )
-        
-        # ===== STEP 4: Save bot response =====
         save_message(
-            db,
-            session_id=session_id,
+            session_id=request.session_id,
             role="assistant",
-            content=bot_response,
-            metadata={"action": action} if action else None
+            content=bot_response
         )
         
-        # ===== STEP 5: Update conversation state =====
-        update_conversation_state(db, session_id, updated_state)
+        update_conversation_state(request.session_id, updated_state)
         
-        # ===== STEP 6: Return response =====
+        print(f"\n{'='*80}")
+        print(f"🟢 RESPONSE")
+        print(f"{'='*80}")
+        print(f"Status: 200")
+        print(f"{'='*80}\n")
+        
         return ChatResponse(
-            response=bot_response,
-            session_id=session_id,
-            action=action
+            session_id=request.session_id,
+            user_message=request.message,
+            bot_response=bot_response,
+            conversation_state=updated_state
         )
-    
-    except HTTPException:
-        raise
-    except Exception as e:
-        print(f"Chat error: {e}")
-        raise HTTPException(status_code=500, detail=f"Error processing message: {str(e)}")
-
-
-# ============================================================================
-# Additional Endpoints
-# ============================================================================
-
-@router.get("/session/{session_id}/state")
-def get_session_state(
-    session_id: int,
-    db: Session = Depends(get_db)
-):
-    """
-    Get current conversation state for debugging/monitoring.
-    
-    Args:
-        session_id: Session ID
-        db: Database session
         
-    Returns:
-        Current conversation state
-    """
+    except Exception as e:
+        print(f"\n❌ ERROR: {str(e)}\n")
+        raise HTTPException(status_code=500, detail=f"Failed to process message: {str(e)}")
+
+
+@router.get("/history/{session_id}")
+def get_chat_history(session_id: int, limit: int = 50):
     try:
-        state = get_conversation_state(db, session_id)
-        return {"session_id": session_id, "state": state}
-    
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error getting state: {str(e)}")
-
-
-@router.post("/session/{session_id}/reset")
-def reset_session(
-    session_id: int,
-    db: Session = Depends(get_db)
-):
-    """
-    Reset conversation state for a session.
-    Useful for starting over.
-    
-    Args:
-        session_id: Session ID
-        db: Database session
+        messages = get_conversation_history(session_id, limit=limit)
         
-    Returns:
-        Success message
-    """
+        return {
+            "session_id": session_id,
+            "messages": messages,
+            "count": len(messages)
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to get history: {str(e)}")
+
+
+@router.get("/state/{session_id}")
+def get_session_state(session_id: int):
     try:
-        from app.services.conversation_orchestrator import initialize_conversation_state
+        state = get_conversation_state(session_id)
         
-        new_state = initialize_conversation_state()
-        update_conversation_state(db, session_id, new_state)
+        return {
+            "session_id": session_id,
+            "conversation_state": state
+        }
         
-        return {"message": "Session reset successfully", "session_id": session_id}
-    
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error resetting session: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to get state: {str(e)}")
 
-
-# ============================================================================
-# Health Check
-# ============================================================================
 
 @router.get("/health")
-def health_check():
-    """Simple health check endpoint"""
-    return {"status": "healthy", "service": "Pain Telehealth Chat"}
+def chat_health_check():
+    from app.core.database import check_database_connection
+    
+    db_ok = check_database_connection()
+    
+    return {
+        "status": "healthy" if db_ok else "unhealthy",
+        "database": "PostgreSQL",
+        "ai_model": "gpt-4o-mini"
+    }
 

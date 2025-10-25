@@ -1,30 +1,13 @@
-#!/usr/bin/env python3
-"""
-Script to load treatment cards from CSV into Supabase
-Usage: python load_treatment_cards.py
-"""
-
 import sys
 import os
 import csv
 
-# Add the backend directory to the path
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, backend_dir)
 
 from app.core.supabase_client import get_supabase_admin_client  # noqa: E402
 
 def load_treatment_cards_from_csv(csv_path: str) -> int:
-    """
-    Load treatment cards from CSV file into Supabase
-    
-    Args:
-        csv_path: Path to the CSV file
-        
-    Returns:
-        Number of cards loaded
-    """
-    # Use admin client to ensure permissions
     supabase = get_supabase_admin_client()
     loaded_count = 0
     skipped_count = 0
@@ -34,7 +17,6 @@ def load_treatment_cards_from_csv(csv_path: str) -> int:
         
         for row in reader:
             try:
-                # Try multiple possible column names for card_id
                 card_id = (
                     row.get('card_id') or 
                     row.get('CARTAO_ID') or 
@@ -46,7 +28,6 @@ def load_treatment_cards_from_csv(csv_path: str) -> int:
                     print(f"[SKIP] Row missing card_id: {row}")
                     continue
                 
-                # Check if card already exists
                 existing = supabase.table('treatment_cards') \
                     .select('card_id') \
                     .eq('card_id', card_id) \
@@ -57,7 +38,6 @@ def load_treatment_cards_from_csv(csv_path: str) -> int:
                     skipped_count += 1
                     continue
                 
-                # Prepare card data matching the schema columns
                 card_data = {
                     'card_id': card_id,
                     'tratamento': (
@@ -103,7 +83,6 @@ def load_treatment_cards_from_csv(csv_path: str) -> int:
                     ),
                 }
                 
-                # Insert card
                 supabase.table('treatment_cards').insert(card_data).execute()
                 print(f"[OK] Loaded {card_id}: {card_data.get('tratamento', 'N/A')}")
                 loaded_count += 1
@@ -116,18 +95,16 @@ def load_treatment_cards_from_csv(csv_path: str) -> int:
     return loaded_count
 
 def main():
-    # Determine which CSV file to use
     utils_dir = os.path.dirname(os.path.abspath(__file__))
     data_dir = os.path.join(utils_dir, "data", "treatment_cards")
     csv_files = [
-        "cartoes_tratamento_mestra_pt.csv",  # Portuguese version (preferred)
-        "cartoes_tratamento_mestra.csv",  # English version
+        "cartoes_tratamento_mestra_pt.csv",
+        "cartoes_tratamento_mestra.csv",
     ]
     
     print("Treatment Cards Loader (Supabase)")
     print("=" * 50)
     
-    # Try to find and load CSV file
     csv_path = None
     for csv_file in csv_files:
         full_path = os.path.join(data_dir, csv_file)
@@ -142,7 +119,6 @@ def main():
         print(f"   In directory: {data_dir}")
         return 1
     
-    # Load the cards
     try:
         print(f"\nLoading treatment cards from: {os.path.basename(csv_path)}")
         count = load_treatment_cards_from_csv(csv_path)

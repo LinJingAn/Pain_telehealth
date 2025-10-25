@@ -1,13 +1,7 @@
-"""
-Pain Telehealth - Pain Assessment Routes
-New endpoints for D-01 to D-08 + IASP complete assessment system
-"""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
 from typing import Optional, Dict, Any, List
 
-from app.core.database import get_db
 from app.services.complete_pain_assessment import get_complete_assessment
 from app.services.decision_tree import get_decision_tree_engine
 from app.services.iasp_scoring_engine import get_iasp_engine
@@ -18,23 +12,16 @@ from app.services.treatment_recommender import get_treatment_recommender
 router = APIRouter(prefix="/assessment", tags=["pain-assessment"])
 
 
-# ============================================================================
-# Request/Response Models
-# ============================================================================
-
 class StartAssessmentRequest(BaseModel):
-    """Request to start new assessment"""
     language: str = "pt"
 
 
 class AssessmentMessageRequest(BaseModel):
-    """User message in assessment conversation"""
     message: str
     conversation_state: Optional[Dict[str, Any]] = None
 
 
 class AssessmentResponse(BaseModel):
-    """Response from assessment system"""
     message: str
     conversation_state: Dict[str, Any]
     requires_input: bool
@@ -44,13 +31,11 @@ class AssessmentResponse(BaseModel):
 
 
 class TriageRequest(BaseModel):
-    """Request for quick triage"""
     user_input: str
     language: str = "pt"
 
 
 class TriageResponse(BaseModel):
-    """Quick triage response"""
     dt_scores: Dict[str, float]
     iasp_scores: Dict[str, float]
     top_category: str
@@ -59,22 +44,12 @@ class TriageResponse(BaseModel):
 
 
 class ProfileExportRequest(BaseModel):
-    """Request to export profile"""
     profile: Dict[str, Any]
     format: str = "text"  # "text", "html", or "json"
 
 
-# ============================================================================
-# Complete Assessment Flow
-# ============================================================================
-
 @router.post("/start", response_model=AssessmentResponse)
 def start_assessment(request: StartAssessmentRequest):
-    """
-    Start a new complete pain assessment.
-    
-    Returns initial greeting and starts conversation flow.
-    """
     try:
         assessment = get_complete_assessment()
         result = assessment.start_new_assessment(language=request.language)
@@ -92,16 +67,6 @@ def start_assessment(request: StartAssessmentRequest):
 
 @router.post("/message", response_model=AssessmentResponse)
 def process_assessment_message(request: AssessmentMessageRequest):
-    """
-    Process user message in assessment conversation.
-    
-    Handles:
-    - Initial triage
-    - Red flag detection
-    - IASP questions
-    - Decision Tree questions
-    - Profile generation
-    """
     try:
         assessment = get_complete_assessment()
         
@@ -123,32 +88,19 @@ def process_assessment_message(request: AssessmentMessageRequest):
         raise HTTPException(status_code=500, detail=f"Error processing message: {str(e)}")
 
 
-# ============================================================================
-# Quick Triage (Standalone)
-# ============================================================================
-
 @router.post("/triage", response_model=TriageResponse)
 def quick_triage(request: TriageRequest):
-    """
-    Quick triage without full conversation.
-    
-    Returns immediate scoring from both D-01 to D-08 and IASP engines.
-    Useful for quick assessment or testing.
-    """
     try:
         dt_engine = get_decision_tree_engine()
         iasp_engine = get_iasp_engine()
         
-        # Score with Decision Tree
         dt_scores = dt_engine.score_initial_triage(request.user_input)
         top_categories = dt_engine.get_top_categories(1)
         top_category = top_categories[0][0] if top_categories else "Unknown"
         
-        # Check red flags
         red_flags_detected = dt_engine.check_red_flags(request.user_input)
         red_flag_list = [f['flag'] for f in red_flags_detected]
         
-        # Get IASP scores (would need to ask questions in real flow)
         iasp_scores = iasp_engine.get_current_scores()
         dominant_mech, _ = iasp_engine.get_dominant_mechanism()
         
@@ -164,20 +116,8 @@ def quick_triage(request: TriageRequest):
         raise HTTPException(status_code=500, detail=f"Error in triage: {str(e)}")
 
 
-# ============================================================================
-# Profile Operations
-# ============================================================================
-
 @router.post("/profile/export")
 def export_profile(request: ProfileExportRequest):
-    """
-    Export pain profile in different formats.
-    
-    Formats:
-    - text: Plain text format
-    - html: HTML format for web display
-    - json: JSON format for storage/processing
-    """
     try:
         profile_gen = get_profile_generator()
         profile = request.profile
@@ -201,15 +141,8 @@ def export_profile(request: ProfileExportRequest):
         raise HTTPException(status_code=500, detail=f"Error exporting profile: {str(e)}")
 
 
-# ============================================================================
-# Decision Tree Operations (Standalone)
-# ============================================================================
-
 @router.post("/dt/score")
 def score_decision_tree(request: TriageRequest):
-    """
-    Score user input against D-01 to D-08 categories.
-    """
     try:
         dt_engine = get_decision_tree_engine()
         scores = dt_engine.score_initial_triage(request.user_input)
@@ -229,9 +162,6 @@ def score_decision_tree(request: TriageRequest):
 
 @router.get("/dt/questions/{category_id}")
 def get_dt_questions(category_id: str):
-    """
-    Get questions for a specific D-xx category.
-    """
     try:
         dt_engine = get_decision_tree_engine()
         category = dt_engine.get_category_by_id(category_id)
@@ -251,15 +181,8 @@ def get_dt_questions(category_id: str):
         raise HTTPException(status_code=500, detail=f"Error getting questions: {str(e)}")
 
 
-# ============================================================================
-# IASP Operations (Standalone)
-# ============================================================================
-
 @router.get("/iasp/questions/layer1")
 def get_iasp_layer1_questions(language: str = "pt"):
-    """
-    Get Layer 1 hook questions for IASP assessment.
-    """
     try:
         iasp_engine = get_iasp_engine()
         questions = iasp_engine.get_layer1_hook_questions(language)
@@ -279,9 +202,6 @@ def process_iasp_answer(
     answer: Any,
     question_data: Optional[Dict] = None
 ):
-    """
-    Process an IASP question answer and get updated scores.
-    """
     try:
         iasp_engine = get_iasp_engine()
         result = iasp_engine.process_answer(question_id, answer, question_data)
@@ -299,9 +219,6 @@ def process_iasp_answer(
 
 @router.get("/iasp/assessment")
 def get_iasp_assessment(language: str = "pt"):
-    """
-    Get current IASP assessment based on accumulated answers.
-    """
     try:
         iasp_engine = get_iasp_engine()
         assessment = iasp_engine.generate_iasp_assessment(language)
@@ -312,19 +229,12 @@ def get_iasp_assessment(language: str = "pt"):
         raise HTTPException(status_code=500, detail=f"Error generating assessment: {str(e)}")
 
 
-# ============================================================================
-# Treatment Recommendations
-# ============================================================================
-
 @router.post("/treatment/recommend")
 def get_treatment_recommendations(
     dt_assessment: Dict[str, Any],
     iasp_assessment: Dict[str, Any],
     language: str = "pt"
 ):
-    """
-    Get treatment recommendations based on assessments.
-    """
     try:
         recommender = get_treatment_recommender()
         recommendations = recommender.get_recommendations(
@@ -341,9 +251,6 @@ def get_treatment_recommendations(
 
 @router.get("/treatment/cards/{card_id}")
 def get_treatment_card(card_id: str, language: str = "pt"):
-    """
-    Get details about a specific treatment card.
-    """
     try:
         recommender = get_treatment_recommender()
         card = recommender.get_treatment_card_details(card_id, language)
@@ -359,13 +266,8 @@ def get_treatment_card(card_id: str, language: str = "pt"):
         raise HTTPException(status_code=500, detail=f"Error getting card: {str(e)}")
 
 
-# ============================================================================
-# Health Check
-# ============================================================================
-
 @router.get("/health")
 def health_check():
-    """Health check for assessment system"""
     return {
         "status": "healthy",
         "service": "Pain Assessment System",

@@ -1,7 +1,3 @@
-"""
-PDF text extraction utility
-Extracts text from PDF files page by page
-"""
 import io
 from typing import List, Tuple
 
@@ -12,25 +8,15 @@ except ImportError:
     HAS_PYPDF2 = False
 
 try:
-    import fitz  # PyMuPDF
+    import fitz
     HAS_PYMUPDF = True
 except ImportError:
     HAS_PYMUPDF = False
 
 
 def extract_pdf_pages(pdf_file) -> List[Tuple[int, str]]:
-    """
-    Extract text from PDF file, page by page.
-    
-    Args:
-        pdf_file: File object or bytes of PDF
-        
-    Returns:
-        List of tuples: (page_number, text_content)
-    """
     pages = []
     
-    # Try PyMuPDF first (better text extraction)
     if HAS_PYMUPDF:
         try:
             if isinstance(pdf_file, bytes):
@@ -50,7 +36,6 @@ def extract_pdf_pages(pdf_file) -> List[Tuple[int, str]]:
         except Exception as e:
             print(f"PyMuPDF extraction failed: {e}")
     
-    # Fallback to PyPDF2
     if HAS_PYPDF2:
         try:
             if isinstance(pdf_file, bytes):
@@ -66,7 +51,6 @@ def extract_pdf_pages(pdf_file) -> List[Tuple[int, str]]:
         except Exception as e:
             print(f"PyPDF2 extraction failed: {e}")
     
-    # No PDF library available
     raise ImportError(
         "No PDF extraction library available. "
         "Install PyMuPDF: pip install pymupdf  OR  "
@@ -75,15 +59,6 @@ def extract_pdf_pages(pdf_file) -> List[Tuple[int, str]]:
 
 
 def extract_pdf_text(pdf_file) -> str:
-    """
-    Extract all text from PDF as a single string.
-    
-    Args:
-        pdf_file: File object or bytes of PDF
-        
-    Returns:
-        Full text content
-    """
     pages = extract_pdf_pages(pdf_file)
     return "\n\n".join(text for _, text in pages)
 

@@ -1,9 +1,3 @@
-"""
-Pain Telehealth - RAG Engine with LangChain + OpenAI + pgvector (2025)
-LangChain + OpenAI + Supabase (pgvector)
-Secondary Knowledge Base: Clinical PDFs / Articles for psychoeducation retrieval
-"""
-
 import warnings
 from typing import List, Optional
 from langchain_openai import OpenAIEmbeddings, ChatOpenAI
@@ -12,19 +6,11 @@ from langchain.schema import Document, HumanMessage, SystemMessage
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from app.core.config import settings
 
-# ----------------------------------------------------------------------------
-# Suppress non-critical deprecation warnings
-# ----------------------------------------------------------------------------
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 warnings.filterwarnings("ignore", message=".*pending deprecation.*")
 
 
-# ============================================================================
-# OpenAI Models Initialization
-# ============================================================================
-
 def get_embeddings() -> OpenAIEmbeddings:
-    """Return OpenAI embedding model."""
     return OpenAIEmbeddings(
         model=settings.openai_embed_model,
         openai_api_key=settings.openai_api_key,
@@ -41,19 +27,10 @@ def get_llm() -> ChatOpenAI:
     )
 
 
-# ============================================================================
-# Vector Store (pgvector / Supabase)
-# ============================================================================
-
 def get_vector_store() -> PGVector:
-    """
-    Create or connect to pgvector store for clinical knowledge retrieval.
-    Compatible with Supabase or local PostgreSQL.
-    """
     embeddings = get_embeddings()
 
-    # Works with both Supabase and local PostgreSQL
-    connection = settings.database_url  # postgresql://user:pass@host:5432/dbname
+    connection = settings.database_url
 
     vector_store = PGVector(
         embeddings=embeddings,
@@ -63,16 +40,11 @@ def get_vector_store() -> PGVector:
     return vector_store
 
 
-# ============================================================================
-# RAG Query Functions
-# ============================================================================
-
 def query_clinical_knowledge(
     question: str,
     pain_type: Optional[str] = None,
     top_k: int = 3,
 ) -> List[Document]:
-    """Semantic retrieval from clinical knowledge base."""
     try:
         vector_store = get_vector_store()
         search_query = f"{pain_type} pain: {question}" if pain_type else question
@@ -87,7 +59,6 @@ def generate_educational_response(
     context_docs: List[Document],
     language: str = "pt",
 ) -> str:
-    """Generate a short, empathetic educational answer using retrieved context."""
     try:
         llm = get_llm()
         context_text = "\n\n".join([doc.page_content for doc in context_docs[:2]])
@@ -135,7 +106,6 @@ def query_rag_system(
     pain_type: Optional[str] = None,
     language: str = "pt",
 ) -> str:
-    """Full RAG flow: retrieve + generate."""
     context_docs = query_clinical_knowledge(question, pain_type, top_k=3)
     if context_docs:
         return generate_educational_response(question, context_docs, language)
@@ -147,12 +117,7 @@ def query_rag_system(
     )
 
 
-# ============================================================================
-# Document Loading & Indexing
-# ============================================================================
-
 def load_pdf_documents(pdf_paths: List[str]) -> List[Document]:
-    """Load and parse PDF files into LangChain Document objects."""
     from langchain_community.document_loaders import PyPDFLoader
     all_docs = []
     for pdf_path in pdf_paths:
@@ -167,7 +132,6 @@ def load_pdf_documents(pdf_paths: List[str]) -> List[Document]:
 def chunk_documents(
     documents: List[Document], chunk_size: int = 500, chunk_overlap: int = 50
 ) -> List[Document]:
-    """Split long documents into overlapping text chunks."""
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size, chunk_overlap=chunk_overlap, length_function=len
     )
@@ -175,7 +139,6 @@ def chunk_documents(
 
 
 def index_documents_to_vectorstore(documents: List[Document]) -> None:
-    """Embed and store document chunks in the pgvector index."""
     try:
         embeddings = get_embeddings()
         connection = settings.database_url
@@ -189,10 +152,6 @@ def index_documents_to_vectorstore(documents: List[Document]) -> None:
     except Exception as e:
         print(f"Error indexing documents: {e}")
 
-
-# ============================================================================
-# Example Test
-# ============================================================================
 
 if __name__ == "__main__":
     test_question = "Como aliviar dor nas costas?"

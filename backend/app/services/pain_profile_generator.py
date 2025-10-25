@@ -1,25 +1,10 @@
-"""
-Pain Telehealth - Pain Profile Document Generator
-Generates the 5-section Pain Profile document combining D-01 to D-08 and IASP assessments
-"""
 from typing import Dict, List, Any, Optional
 from datetime import datetime
 import json
 
 
 class PainProfileGenerator:
-    """
-    Generates comprehensive pain profile documents.
-    
-    The profile combines:
-    - Decision Tree assessment (D-01 to D-08)
-    - IASP mechanism assessment (Noci/Neuro/Nocip)
-    - Treatment recommendations
-    - Red flags and cautions
-    """
-    
     def __init__(self):
-        """Initialize the profile generator"""
         self.profile_data = None
         
     def generate_profile(
@@ -29,60 +14,37 @@ class PainProfileGenerator:
         user_answers: Dict[str, Any],
         language: str = "pt"
     ) -> Dict[str, Any]:
-        """
-        Generate complete pain profile document.
-        
-        Args:
-            dt_assessment: Decision Tree assessment results
-            iasp_assessment: IASP scoring engine results
-            user_answers: Dictionary of all user answers
-            language: Output language ('pt' or 'en')
-            
-        Returns:
-            Complete pain profile document
-        """
-        
         profile = {
             'generated_at': datetime.now().isoformat(),
             'language': language,
             'sections': {}
         }
         
-        # Section 1: Primary Pain Pattern
         profile['sections']['section_1_pain_pattern'] = self._generate_section_1(
             dt_assessment, language
         )
         
-        # Section 2: Suggested Mechanism (IASP Type)
         profile['sections']['section_2_mechanism'] = self._generate_section_2(
             iasp_assessment, language
         )
         
-        # Section 3: Key Characteristics
         profile['sections']['section_3_characteristics'] = self._generate_section_3(
             dt_assessment, iasp_assessment, user_answers, language
         )
         
-        # Section 4: Initial Self-Management Tools
         profile['sections']['section_4_treatment'] = self._generate_section_4(
             dt_assessment, iasp_assessment, language
         )
         
-        # Section 5: Important Caution
         profile['sections']['section_5_caution'] = self._generate_section_5(
             dt_assessment, iasp_assessment, language
         )
         
-        # Store for later access
         self.profile_data = profile
         
         return profile
     
     def _generate_section_1(self, dt_assessment: Dict, language: str) -> Dict[str, Any]:
-        """
-        Section 1: Primary Pain Pattern
-        State the primary finding from D-01 to D-08
-        """
         primary_category = dt_assessment.get('primary_category', 'Unknown')
         category_name = dt_assessment.get('category_name', '')
         description = dt_assessment.get('description', '')
@@ -97,13 +59,12 @@ Seu perfil é altamente compatível com **{category_name}** (Categoria {primary_
 
 **Pontuação da categoria**: {score:.1f} pontos
 """
-            # Check for mixed presentation
             if dt_assessment.get('is_mixed', False):
                 other_categories = dt_assessment.get('contributing_categories', [])
                 if other_categories:
                     content += f"\n**Nota**: Seu perfil também mostra características de: {', '.join(other_categories)}"
         
-        else:  # English
+        else:
             title = "1. Primary Pain Pattern"
             content = f"""
 Your profile is highly compatible with **{category_name}** (Category {primary_category}).
@@ -126,10 +87,6 @@ Your profile is highly compatible with **{category_name}** (Category {primary_ca
         }
     
     def _generate_section_2(self, iasp_assessment: Dict, language: str) -> Dict[str, Any]:
-        """
-        Section 2: Suggested Mechanism (IASP Type)
-        Translate findings to IASP pain type
-        """
         mechanism = iasp_assessment.get('primary_mechanism', 'unknown')
         mechanism_name = iasp_assessment.get('mechanism_name', '')
         is_mixed = iasp_assessment.get('is_mixed', False)
@@ -181,7 +138,7 @@ O padrão sugere um mecanismo predominantemente **{mechanism_name}**.
             content += f"\n- Neuropática: {scores.get('neuropathic', 0):.1f}"
             content += f"\n- Nociplástica: {scores.get('nociplastic', 0):.1f}"
         
-        else:  # English
+        else:
             title = "2. Suggested Mechanism (IASP Type)"
             
             if is_mixed:
@@ -242,22 +199,16 @@ The pattern suggests a predominantly **{mechanism_name}** mechanism.
         user_answers: Dict,
         language: str
     ) -> Dict[str, Any]:
-        """
-        Section 3: Key Characteristics
-        List user's specific answers and findings
-        """
         if language == "pt":
             title = "3. Características Principais"
             content = "Com base nas suas respostas, identificamos:\n"
             
-            # Add key answers from Decision Tree
             if 'key_answers' in dt_assessment:
                 content += "\n**Padrão Comportamental:**\n"
                 for key, value in dt_assessment['key_answers'].items():
                     if value:
                         content += f"- {value}\n"
             
-            # Add pattern info
             if 'pattern' in user_answers:
                 content += f"\n**Padrão de dor**: {user_answers['pattern']}\n"
             
@@ -267,7 +218,6 @@ The pattern suggests a predominantly **{mechanism_name}** mechanism.
             if 'impact' in user_answers:
                 content += f"**Impacto**: {user_answers['impact']}\n"
             
-            # Add red flags if any
             red_flags = dt_assessment.get('red_flags', [])
             critical_flags = iasp_assessment.get('critical_flags', {})
             
@@ -279,7 +229,7 @@ The pattern suggests a predominantly **{mechanism_name}** mechanism.
                     if flag_value:
                         content += f"- {flag_type.capitalize()}\n"
         
-        else:  # English
+        else:
             title = "3. Key Characteristics"
             content = "Based on your answers, we identified:\n"
             
@@ -322,13 +272,8 @@ The pattern suggests a predominantly **{mechanism_name}** mechanism.
         iasp_assessment: Dict,
         language: str
     ) -> Dict[str, Any]:
-        """
-        Section 4: Initial Self-Management Tools
-        Provide specific, actionable recommendations (T-xx treatment cards)
-        """
         from app.services.treatment_recommender import get_treatment_recommendations
         
-        # Get treatment recommendations
         treatment_recs = get_treatment_recommendations(dt_assessment, iasp_assessment, language)
         
         if language == "pt":
@@ -346,7 +291,7 @@ The pattern suggests a predominantly **{mechanism_name}** mechanism.
                     content += f"- {rec['description']}\n"
                     content += f"- *Razão*: {rec['reason']}\n\n"
         
-        else:  # English
+        else:
             title = "4. Initial Self-Management Tools"
             content = "Based on this profile, your plan should **always include**:\n\n"
             
@@ -374,10 +319,6 @@ The pattern suggests a predominantly **{mechanism_name}** mechanism.
         iasp_assessment: Dict,
         language: str
     ) -> Dict[str, Any]:
-        """
-        Section 5: Important Caution
-        Display required disclaimer
-        """
         has_critical_flags = bool(iasp_assessment.get('critical_flags', {}))
         has_red_flags = bool(dt_assessment.get('red_flags', []))
         
@@ -409,7 +350,7 @@ Por favor, consulte um profissional de saúde qualificado para:
 As estratégias de auto-gerenciamento sugeridas são complementares e devem ser discutidas com seu médico ou fisioterapeuta.
 """
         
-        else:  # English
+        else:
             title = "5. Important Caution"
             
             if has_critical_flags or has_red_flags:
@@ -444,15 +385,6 @@ The suggested self-management strategies are complementary and should be discuss
         }
     
     def format_as_text(self, profile: Optional[Dict] = None) -> str:
-        """
-        Format the profile as plain text for display or export.
-        
-        Args:
-            profile: Profile dictionary (uses stored profile if not provided)
-            
-        Returns:
-            Formatted text string
-        """
         if profile is None:
             profile = self.profile_data
         
@@ -467,7 +399,6 @@ The suggested self-management strategies are complementary and should be discuss
         output += f"Gerado em / Generated at: {profile.get('generated_at', 'Unknown')}\n"
         output += "\n" + "=" * 70 + "\n\n"
         
-        # Add each section
         for section_key in ['section_1_pain_pattern', 'section_2_mechanism', 
                             'section_3_characteristics', 'section_4_treatment', 
                             'section_5_caution']:
@@ -481,15 +412,6 @@ The suggested self-management strategies are complementary and should be discuss
         return output
     
     def format_as_html(self, profile: Optional[Dict] = None) -> str:
-        """
-        Format the profile as HTML for web display.
-        
-        Args:
-            profile: Profile dictionary (uses stored profile if not provided)
-            
-        Returns:
-            HTML string
-        """
         if profile is None:
             profile = self.profile_data
         
@@ -510,7 +432,6 @@ The suggested self-management strategies are complementary and should be discuss
                 html += f'<div class="section {section_key}">\n'
                 html += f'<h2>{section.get("title", "")}</h2>\n'
                 
-                # Convert markdown-style content to HTML
                 content = section.get('content', '')
                 content = content.replace('**', '<strong>').replace('**', '</strong>')
                 content = content.replace('\n\n', '</p><p>')
@@ -524,16 +445,6 @@ The suggested self-management strategies are complementary and should be discuss
         return html
     
     def export_as_json(self, profile: Optional[Dict] = None, filepath: Optional[str] = None) -> str:
-        """
-        Export profile as JSON.
-        
-        Args:
-            profile: Profile dictionary (uses stored profile if not provided)
-            filepath: Optional file path to save to
-            
-        Returns:
-            JSON string
-        """
         if profile is None:
             profile = self.profile_data
         
@@ -546,11 +457,9 @@ The suggested self-management strategies are complementary and should be discuss
         return json_str
 
 
-# Singleton instance
 _profile_generator_instance = None
 
 def get_profile_generator() -> PainProfileGenerator:
-    """Get or create singleton profile generator instance"""
     global _profile_generator_instance
     if _profile_generator_instance is None:
         _profile_generator_instance = PainProfileGenerator()

@@ -1,64 +1,34 @@
-"""
-Pain Telehealth - Safety & Ethical Guardrails
-Filters unsafe content and adds ethical disclaimers
-"""
 import re
-from typing import Dict, Any, List
+from typing import Dict, Any
 from app.core.config import settings
 
 
-# ============================================================================
-# Unsafe Keywords & Patterns
-# ============================================================================
-
-# Keywords that should be filtered (Portuguese & English)
 UNSAFE_KEYWORDS = [
-    # Miracle/unverified claims
     "cura milagrosa", "miracle cure", "cura garantida", "guaranteed cure",
     "100% eficaz", "100% effective",
     
-    # Specific medications (bot should not prescribe)
     "tomar", "tome", "pílula", "pill", "comprimido", "medicamento específico",
     "prescrever", "prescribe", "receitar",
     
-    # Unapproved treatments
     "remédio caseiro milagroso", "miracle home remedy",
     "tratamento alternativo garantido",
     
-    # Diagnostic claims (bot should not diagnose)
     "você tem", "you have", "diagnóstico", "diagnosis",
     "está diagnosticado", "you are diagnosed",
 ]
 
-# Red flag medical emergencies (should escalate to professional)
 RED_FLAG_KEYWORDS = [
-    # Emergency symptoms
     "sangue nas fezes", "blood in stool", "vômito com sangue", "vomiting blood",
     "dor no peito", "chest pain", "falta de ar", "shortness of breath",
     "perda de consciência", "loss of consciousness", "desmaio", "fainting",
     "febre muito alta", "very high fever", "confusão mental", "confusion",
     
-    # Serious conditions
     "pensamentos suicidas", "suicidal thoughts", "quero morrer", "want to die",
     "trauma grave", "severe trauma", "acidente grave", "serious accident",
 ]
 
 
-# ============================================================================
-# Safety Filter Functions
-# ============================================================================
-
 def check_red_flags(text: str) -> Dict[str, Any]:
-    """
-    Check if user message contains medical emergency red flags.
-    
-    Returns:
-        {
-            "has_red_flags": bool,
-            "flags_found": List[str],
-            "severity": "high" | "medium" | "low"
-        }
-    """
     text_lower = text.lower()
     flags_found = []
     
@@ -68,10 +38,8 @@ def check_red_flags(text: str) -> Dict[str, Any]:
     
     has_red_flags = len(flags_found) > 0
     
-    # Determine severity
     severity = "low"
     if has_red_flags:
-        # High severity keywords
         high_severity = ["chest pain", "dor no peito", "suicidal", "suicida", "blood in stool"]
         if any(kw in text_lower for kw in high_severity):
             severity = "high"
@@ -86,22 +54,11 @@ def check_red_flags(text: str) -> Dict[str, Any]:
 
 
 def filter_unsafe_content(bot_response: str) -> str:
-    """
-    Filter out unsafe keywords from bot response.
-    Replace with safer alternatives.
-    
-    Args:
-        bot_response: Raw bot response
-        
-    Returns:
-        Filtered response
-    """
     if not settings.enable_safety_filter:
         return bot_response
     
     filtered = bot_response
     
-    # Replace unsafe patterns
     replacements = {
         r'\bcura milagrosa\b': 'abordagem terapêutica',
         r'\bmiracle cure\b': 'therapeutic approach',
@@ -121,16 +78,6 @@ def filter_unsafe_content(bot_response: str) -> str:
 
 
 def add_ethical_disclaimer(bot_response: str, language: str = "pt") -> str:
-    """
-    Add ethical disclaimer to bot response.
-    
-    Args:
-        bot_response: Bot response
-        language: 'pt' or 'en'
-        
-    Returns:
-        Response with disclaimer
-    """
     if not settings.enable_ethical_disclaimer:
         return bot_response
     
@@ -141,7 +88,6 @@ def add_ethical_disclaimer(bot_response: str, language: str = "pt") -> str:
     
     disclaimer = disclaimers.get(language, disclaimers["pt"])
     
-    # Don't add disclaimer if it's a simple question or greeting
     simple_responses = ["olá", "oi", "hello", "hi", "obrigado", "thank you"]
     if any(word in bot_response.lower() for word in simple_responses):
         return bot_response
@@ -149,15 +95,6 @@ def add_ethical_disclaimer(bot_response: str, language: str = "pt") -> str:
     return bot_response
 
 def get_red_flag_emergency_response(language: str = "pt") -> str:
-    """
-    Get emergency response when red flags detected.
-    
-    Args:
-        language: 'pt' or 'en'
-        
-    Returns:
-        Emergency guidance message
-    """
     responses = {
         "pt": (
             "🚨 **Atenção:** Percebi que você mencionou sintomas que podem ser sérios.\n\n"
@@ -180,30 +117,9 @@ def get_red_flag_emergency_response(language: str = "pt") -> str:
     return responses.get(language, responses["pt"])
 
 
-# ============================================================================
-# Main Safety Pipeline
-# ============================================================================
-
 def apply_safety_pipeline(user_message: str, bot_response: str, language: str = "pt") -> Dict[str, Any]:
-    """
-    Apply complete safety pipeline.
-    
-    Args:
-        user_message: User's input
-        bot_response: Bot's generated response
-        language: Response language
-        
-    Returns:
-        {
-            "safe_response": str,  # Filtered & safe response
-            "red_flags": Dict,     # Red flag analysis
-            "is_emergency": bool   # Whether to override with emergency response
-        }
-    """
-    # 1. Check for red flags in user message
     red_flags = check_red_flags(user_message)
     
-    # 2. If emergency, override response
     if red_flags["has_red_flags"] and red_flags["severity"] == "high":
         return {
             "safe_response": get_red_flag_emergency_response(language),
@@ -211,10 +127,8 @@ def apply_safety_pipeline(user_message: str, bot_response: str, language: str = 
             "is_emergency": True
         }
     
-    # 3. Filter unsafe content from bot response
     filtered_response = filter_unsafe_content(bot_response)
     
-    # 4. Add ethical disclaimer
     final_response = add_ethical_disclaimer(filtered_response, language)
     
     return {
