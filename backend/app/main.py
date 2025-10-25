@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.routes_auth import router as auth_router
 from app.api.routes_chat import router as chat_router
+from app.api.routes_assessment import router as assessment_router
 
 
 # ============================================================================
@@ -111,6 +112,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(chat_router)
+app.include_router(assessment_router)
 
 
 # ============================================================================
@@ -128,6 +130,7 @@ def root():
         "endpoints": {
             "auth": "/auth/session, /auth/history",
             "chat": "/chat/message",
+            "assessment": "/assessment/*",
             "docs": "/docs"
         }
     }

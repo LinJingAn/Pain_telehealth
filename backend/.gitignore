@@ -265,7 +265,6 @@ models/
 checkpoints/
 
 # Data files
-data/
 datasets/
 *.json
 *.xml
