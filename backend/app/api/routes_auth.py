@@ -1,48 +1,53 @@
-
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, EmailStr
-from typing import List, Dict, Any, Optional
+from typing import Optional, List, Dict, Any
+import secrets
 
 from app.core.database import (
-    create_user,
-    authenticate_user,
-    get_user_by_email,
-    get_or_create_user_by_email,
+    create_otp_code,
+    verify_otp_code,
+    create_user_with_email,
+    get_user_by_email_simple,
     get_or_create_session,
     get_conversation_history,
     delete_session,
     get_user_by_id
 )
+from app.services.email_service import send_otp_email, send_welcome_email
+from app.core.config import settings
 
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
-class RegisterRequest(BaseModel):
+
+class SendOTPRequest(BaseModel):
     email: EmailStr
-    password: str
-    full_name: Optional[str] = None
+    language: Optional[str] = "pt"
 
 
-class LoginRequest(BaseModel):
+class VerifyOTPRequest(BaseModel):
     email: EmailStr
-    password: str
+    otp_code: str
 
 
-class EmailRequest(BaseModel):
-    email: EmailStr
+class OTPResponse(BaseModel):
+    message: str
+    email: str
+    expires_in_minutes: int
 
 
 class SessionStartResponse(BaseModel):
     user_id: str
     session_id: int
     email: str
+    email_verified: bool
     message: str
 
 
 class UserResponse(BaseModel):
     user_id: str
     email: str
-    full_name: Optional[str]
+    email_verified: bool
     created_at: str
 
 
@@ -51,43 +56,110 @@ class HistoryResponse(BaseModel):
     messages: List[Dict[str, Any]]
 
 
-@router.post("/register", response_model=UserResponse)
-def register_user(request: RegisterRequest):
+@router.post("/send-otp", response_model=OTPResponse)
+def send_otp(request: SendOTPRequest):
     try:
-        if len(request.password) < 6:
+        email = request.email.lower().strip()
+        
+        otp_code = ''.join([str(secrets.randbelow(10)) for _ in range(6)])
+        
+        create_otp_code(
+            email=email,
+            otp_code=otp_code,
+            expiry_minutes=settings.otp_expiry_minutes
+        )
+        
+        email_sent = send_otp_email(
+            email=email,
+            otp_code=otp_code,
+            language=request.language
+        )
+        
+        if not email_sent:
             raise HTTPException(
-                status_code=400,
-                detail="Password must be at least 6 characters long"
+                status_code=500,
+                detail="Failed to send OTP email. Please try again."
             )
         
-        user = create_user(
-            email=request.email,
-            password=request.password,
-            full_name=request.full_name
+        return OTPResponse(
+            message="OTP code sent to your email",
+            email=email,
+            expires_in_minutes=settings.otp_expiry_minutes
         )
         
-        return UserResponse(
-            user_id=str(user['user_id']),
-            email=user['email'],
-            full_name=user.get('full_name'),
-            created_at=user['created_at'].isoformat()
-        )
-        
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Registration failed: {str(e)}")
+        print(f"❌ Error sending OTP: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to send OTP: {str(e)}"
+        )
 
 
-@router.post("/login", response_model=SessionStartResponse)
-def login_user(request: LoginRequest):
+@router.post("/verify-otp", response_model=SessionStartResponse)
+def verify_otp(request: VerifyOTPRequest):
     try:
-        user = authenticate_user(request.email, request.password)
+        email = request.email.lower().strip()
+        otp_code = request.otp_code.strip()
+        
+        success, error_message = verify_otp_code(email, otp_code)
+        
+        if not success:
+            raise HTTPException(
+                status_code=400,
+                detail=error_message or "Invalid OTP code"
+            )
+        
+        user = create_user_with_email(email)
+        
+        session_id = get_or_create_session(str(user['user_id']))
+        
+        try:
+            send_welcome_email(email, language="pt")
+        except Exception as e:
+            print(f"⚠️ Failed to send welcome email: {e}")
+        
+        return SessionStartResponse(
+            user_id=str(user['user_id']),
+            session_id=session_id,
+            email=user['email'],
+            email_verified=user['email_verified'],
+            message="Email verified successfully"
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"❌ Error verifying OTP: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to verify OTP: {str(e)}"
+        )
+
+
+@router.post("/resend-otp", response_model=OTPResponse)
+def resend_otp(request: SendOTPRequest):
+    return send_otp(request)
+
+
+@router.post("/session", response_model=SessionStartResponse)
+def start_session_with_email(request: SendOTPRequest):
+    try:
+        email = request.email.lower().strip()
+        
+        user = get_user_by_email_simple(email)
         
         if not user:
             raise HTTPException(
-                status_code=401,
-                detail="Invalid email or password"
+                status_code=404,
+                detail="User not found. Please verify your email first."
+            )
+        
+        if not user.get('email_verified', False):
+            raise HTTPException(
+                status_code=403,
+                detail="Email not verified. Please complete OTP verification."
             )
         
         session_id = get_or_create_session(str(user['user_id']))
@@ -96,36 +168,18 @@ def login_user(request: LoginRequest):
             user_id=str(user['user_id']),
             session_id=session_id,
             email=user['email'],
-            message="Login successful"
+            email_verified=user['email_verified'],
+            message="Session started successfully"
         )
         
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Login failed: {str(e)}")
-
-
-@router.post("/session", response_model=SessionStartResponse)
-def start_session(request: EmailRequest):
-    try:
-        email = request.email.strip()
-        
-        if not email:
-            raise HTTPException(status_code=400, detail="Email is required")
-        
-        user_id = get_or_create_user_by_email(email, default_password="changeme123")
-        
-        session_id = get_or_create_session(user_id)
-        
-        return SessionStartResponse(
-            user_id=user_id,
-            session_id=session_id,
-            email=email,
-            message="Session started successfully"
+        print(f"❌ Error starting session: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to start session: {str(e)}"
         )
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to start session: {str(e)}")
 
 
 @router.get("/history/{session_id}", response_model=HistoryResponse)
@@ -139,7 +193,11 @@ def get_history(session_id: int):
         )
         
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to get history: {str(e)}")
+        print(f"❌ Error getting history: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to get history: {str(e)}"
+        )
 
 
 @router.delete("/session/{session_id}")
@@ -155,7 +213,11 @@ def delete_session_endpoint(session_id: int):
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(e)}")
+        print(f"❌ Error deleting session: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to delete session: {str(e)}"
+        )
 
 
 @router.get("/user/{user_id}", response_model=UserResponse)
@@ -169,14 +231,18 @@ def get_user_info(user_id: str):
         return UserResponse(
             user_id=str(user['user_id']),
             email=user['email'],
-            full_name=user.get('full_name'),
+            email_verified=user.get('email_verified', False),
             created_at=user['created_at'].isoformat()
         )
         
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to get user: {str(e)}")
+        print(f"❌ Error getting user: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to get user: {str(e)}"
+        )
 
 
 @router.get("/health")
@@ -188,6 +254,6 @@ def auth_health_check():
     return {
         "status": "healthy" if db_ok else "unhealthy",
         "database": "PostgreSQL",
-        "auth_method": "email/password"
+        "auth_method": "OTP (email verification)",
+        "email_provider": "Resend"
     }
-

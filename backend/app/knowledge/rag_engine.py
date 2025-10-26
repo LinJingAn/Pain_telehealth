@@ -18,7 +18,6 @@ def get_embeddings() -> OpenAIEmbeddings:
 
 
 def get_llm() -> ChatOpenAI:
-    """Return OpenAI chat model (gpt-4o-mini by default)."""
     return ChatOpenAI(
         model=settings.openai_model,
         temperature=settings.openai_temperature,

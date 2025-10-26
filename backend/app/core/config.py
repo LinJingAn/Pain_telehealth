@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     openai_temperature: float = 0.7
     openai_max_tokens: int = 500
     
+    resend_api_key: str
+    resend_from_email: str = "Pain Telehealth <noreply@yourdomain.com>"
+    
+    otp_expiry_minutes: int = 10
+    otp_length: int = 6
+    otp_max_attempts: int = 3
+    
     vector_dimension: int = 1536
     vector_collection_name: str = "clinical_knowledge"
     

@@ -5,10 +5,9 @@ import csv
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, backend_dir)
 
-from app.core.supabase_client import get_supabase_admin_client  # noqa: E402
+from app.core.database import get_db_cursor  # noqa: E402
 
 def load_treatment_cards_from_csv(csv_path: str) -> int:
-    supabase = get_supabase_admin_client()
     loaded_count = 0
     skipped_count = 0
     
@@ -28,63 +27,73 @@ def load_treatment_cards_from_csv(csv_path: str) -> int:
                     print(f"[SKIP] Row missing card_id: {row}")
                     continue
                 
-                existing = supabase.table('treatment_cards') \
-                    .select('card_id') \
-                    .eq('card_id', card_id) \
-                    .execute()
+                with get_db_cursor() as cur:
+                    cur.execute(
+                        "SELECT card_id FROM treatment_cards WHERE card_id = %s",
+                        (card_id,)
+                    )
+                    existing = cur.fetchone()
                 
-                if existing.data and len(existing.data) > 0:
+                if existing:
                     print(f"[SKIP] {card_id} already exists")
                     skipped_count += 1
                     continue
                 
-                card_data = {
-                    'card_id': card_id,
-                    'tratamento': (
-                        row.get('TRATAMENTO') or 
-                        row.get('tratamento') or 
-                        row.get('TRATAMENTO_FOCO') or 
-                        ''
-                    ),
-                    'foco': (
-                        row.get('FOCO') or 
-                        row.get('foco') or 
-                        ''
-                    ),
-                    'gatilho_primario': (
-                        row.get('GATILHO_PRIMARIO') or 
-                        row.get('gatilho_primario') or 
-                        ''
-                    ),
-                    'instrucao_a': (
-                        row.get('INSTRUCAO_A') or 
-                        row.get('instrucao_a') or 
-                        ''
-                    ),
-                    'pergunta_guia_a': (
-                        row.get('PERGUNTA_GUIA_A') or 
-                        row.get('pergunta_guia_a') or 
-                        ''
-                    ),
-                    'instrucao_b': (
-                        row.get('INSTRUCAO_B') or 
-                        row.get('instrucao_b') or 
-                        ''
-                    ),
-                    'pergunta_guia_b': (
-                        row.get('PERGUNTA_GUIA_B') or 
-                        row.get('pergunta_guia_b') or 
-                        ''
-                    ),
-                    'metas_smart': (
-                        row.get('METAS_SMART') or 
-                        row.get('metas_smart') or 
-                        ''
-                    ),
-                }
+                tratamento = (
+                    row.get('TRATAMENTO') or 
+                    row.get('tratamento') or 
+                    row.get('TRATAMENTO_FOCO') or 
+                    ''
+                )
+                foco = (
+                    row.get('FOCO') or 
+                    row.get('foco') or 
+                    ''
+                )
+                gatilho_primario = (
+                    row.get('GATILHO_PRIMARIO') or 
+                    row.get('gatilho_primario') or 
+                    ''
+                )
+                instrucao_a = (
+                    row.get('INSTRUCAO_A') or 
+                    row.get('instrucao_a') or 
+                    ''
+                )
+                pergunta_guia_a = (
+                    row.get('PERGUNTA_GUIA_A') or 
+                    row.get('pergunta_guia_a') or 
+                    ''
+                )
+                instrucao_b = (
+                    row.get('INSTRUCAO_B') or 
+                    row.get('instrucao_b') or 
+                    ''
+                )
+                pergunta_guia_b = (
+                    row.get('PERGUNTA_GUIA_B') or 
+                    row.get('pergunta_guia_b') or 
+                    ''
+                )
+                metas_smart = (
+                    row.get('METAS_SMART') or 
+                    row.get('metas_smart') or 
+                    ''
+                )
                 
-                supabase.table('treatment_cards').insert(card_data).execute()
-                print(f"[OK] Loaded {card_id}: {card_data.get('tratamento', 'N/A')}")
+                with get_db_cursor() as cur:
+                    cur.execute("""
+                        INSERT INTO treatment_cards 
+                        (card_id, tratamento, foco, gatilho_primario, instrucao_a, 
+                         pergunta_guia_a, instrucao_b, pergunta_guia_b, metas_smart)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """, (
+                        card_id, tratamento, foco, gatilho_primario,
+                        instrucao_a, pergunta_guia_a, instrucao_b,
+                        pergunta_guia_b, metas_smart
+                    ))
+                
+                print(f"[OK] Loaded {card_id}: {tratamento or 'N/A'}")
                 loaded_count += 1
                 
             except Exception as e:
@@ -102,7 +111,7 @@ def main():
         "cartoes_tratamento_mestra.csv",
     ]
     
-    print("Treatment Cards Loader (Supabase)")
+    print("Treatment Cards Loader (PostgreSQL)")
     print("=" * 50)
     
     csv_path = None

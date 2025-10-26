@@ -1,5 +1,6 @@
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Tuple
 import json
+from datetime import datetime, timedelta, timezone
 from psycopg2.extras import RealDictCursor
 from psycopg2.pool import SimpleConnectionPool
 import bcrypt
@@ -58,7 +59,7 @@ def verify_password(password: str, hashed: str) -> bool:
     return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
 
 
-def create_user(email: str, password: str, full_name: Optional[str] = None) -> Dict[str, Any]:
+def create_user(email: str, password: str) -> Dict[str, Any]:
     with get_db_cursor() as cur:
         cur.execute("SELECT user_id FROM users WHERE email = %s", (email,))
         if cur.fetchone():
@@ -67,10 +68,10 @@ def create_user(email: str, password: str, full_name: Optional[str] = None) -> D
         password_hash = hash_password(password)
         
         cur.execute("""
-            INSERT INTO users (email, password_hash, full_name, created_at)
-            VALUES (%s, %s, %s, NOW())
-            RETURNING user_id, email, full_name, created_at
-        """, (email, password_hash, full_name))
+            INSERT INTO users (email, created_at)
+            VALUES (%s, NOW())
+            RETURNING user_id, email, created_at
+        """, (email,))
         
         user = cur.fetchone()
         return dict(user)
@@ -79,7 +80,7 @@ def create_user(email: str, password: str, full_name: Optional[str] = None) -> D
 def authenticate_user(email: str, password: str) -> Optional[Dict[str, Any]]:
     with get_db_cursor() as cur:
         cur.execute("""
-            SELECT user_id, email, password_hash, full_name, created_at
+            SELECT user_id, email, created_at
             FROM users
             WHERE email = %s
         """, (email,))
@@ -89,13 +90,9 @@ def authenticate_user(email: str, password: str) -> Optional[Dict[str, Any]]:
         if not user:
             return None
         
-        if not verify_password(password, user['password_hash']):
-            return None
-        
         return {
             'user_id': user['user_id'],
             'email': user['email'],
-            'full_name': user['full_name'],
             'created_at': user['created_at']
         }
 
@@ -103,7 +100,7 @@ def authenticate_user(email: str, password: str) -> Optional[Dict[str, Any]]:
 def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
     with get_db_cursor() as cur:
         cur.execute("""
-            SELECT user_id, email, full_name, created_at
+            SELECT user_id, email, email_verified, created_at
             FROM users
             WHERE email = %s
         """, (email,))
@@ -115,7 +112,7 @@ def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
 def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
     with get_db_cursor() as cur:
         cur.execute("""
-            SELECT user_id, email, full_name, created_at
+            SELECT user_id, email, email_verified, created_at
             FROM users
             WHERE user_id = %s
         """, (user_id,))
@@ -134,7 +131,7 @@ def get_or_create_user_by_email(email: str, default_password: str = "changeme123
     return str(new_user['user_id'])
 
 
-def get_or_create_session(user_id: str, patient_name: Optional[str] = None) -> int:
+def get_or_create_session(user_id: str) -> int:
     with get_db_cursor() as cur:
         cur.execute("""
             SELECT id FROM chat_sessions
@@ -149,10 +146,10 @@ def get_or_create_session(user_id: str, patient_name: Optional[str] = None) -> i
             return session['id']
         
         cur.execute("""
-            INSERT INTO chat_sessions (user_id, patient_name, created_at, updated_at, conversation_state)
-            VALUES (%s, %s, NOW(), NOW(), '{}'::jsonb)
+            INSERT INTO chat_sessions (user_id, created_at, updated_at, conversation_state)
+            VALUES (%s, NOW(), NOW(), '{}'::jsonb)
             RETURNING id
-        """, (user_id, patient_name))
+        """, (user_id,))
         
         new_session = cur.fetchone()
         return new_session['id']
@@ -199,18 +196,17 @@ def delete_session(session_id: int) -> bool:
 def save_message(
     session_id: int,
     role: str,
-    content: str,
-    metadata: Optional[Dict[str, Any]] = None
+    content: str
 ) -> int:
     with get_db_cursor() as cur:
         cur.execute("""
-            INSERT INTO chat_messages (session_id, role, content, metadata, created_at)
-            VALUES (%s, %s, %s, %s::jsonb, NOW())
-            RETURNING message_id
-        """, (session_id, role, content, json.dumps(metadata or {})))
+            INSERT INTO chat_messages (session_id, role, content, created_at)
+            VALUES (%s, %s, %s, NOW())
+            RETURNING id
+        """, (session_id, role, content))
         
         result = cur.fetchone()
-        return result['message_id']
+        return result['id']
 
 
 def get_conversation_history(
@@ -234,7 +230,7 @@ def check_database_connection() -> bool:
     try:
         with get_db_cursor() as cur:
             cur.execute("SELECT 1")
-            return True
+        return True
     except Exception as e:
         print(f"Database connection check failed: {e}")
         return False
@@ -262,4 +258,102 @@ def get_database_stats() -> Dict[str, Any]:
             'database': 'PostgreSQL',
             'status': 'connected'
         }
+
+
+def create_otp_code(email: str, otp_code: str, expiry_minutes: int = 10) -> bool:
+    with get_db_cursor() as cur:
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=expiry_minutes)
+        
+        cur.execute("""
+            INSERT INTO otp_codes (email, otp_code, created_at, expires_at, used)
+            VALUES (%s, %s, NOW(), %s, false)
+        """, (email.lower(), otp_code, expires_at))
+        
+        return True
+
+
+def verify_otp_code(email: str, otp_code: str) -> Tuple[bool, Optional[str]]:
+    with get_db_cursor() as cur:
+        cur.execute("""
+            SELECT id, expires_at, used
+            FROM otp_codes
+            WHERE email = %s AND otp_code = %s
+            ORDER BY created_at DESC
+            LIMIT 1
+        """, (email.lower(), otp_code))
+        
+        otp_record = cur.fetchone()
+        
+        if not otp_record:
+            return False, "Invalid OTP code"
+        
+        if otp_record['used']:
+            return False, "OTP code already used"
+        
+        if datetime.now(timezone.utc) > otp_record['expires_at']:
+            return False, "OTP code expired"
+        
+        cur.execute("""
+            UPDATE otp_codes
+            SET used = true, used_at = NOW()
+            WHERE id = %s
+        """, (otp_record['id'],))
+        
+        return True, None
+
+
+def create_user_with_email(email: str) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        cur.execute("""
+            SELECT user_id, email, email_verified, created_at
+            FROM users
+            WHERE email = %s
+        """, (email.lower(),))
+        
+        existing_user = cur.fetchone()
+        
+        if existing_user:
+            cur.execute("""
+                UPDATE users
+                SET email_verified = true
+                WHERE user_id = %s
+            """, (existing_user['user_id'],))
+            
+            return {
+                'user_id': existing_user['user_id'],
+                'email': existing_user['email'],
+                'email_verified': True,
+                'created_at': existing_user['created_at']
+            }
+        
+        cur.execute("""
+            INSERT INTO users (email, email_verified, created_at)
+            VALUES (%s, true, NOW())
+            RETURNING user_id, email, email_verified, created_at
+        """, (email.lower(),))
+        
+        new_user = cur.fetchone()
+        return dict(new_user)
+
+
+def get_user_by_email_simple(email: str) -> Optional[Dict[str, Any]]:
+    with get_db_cursor() as cur:
+        cur.execute("""
+            SELECT user_id, email, email_verified, created_at
+            FROM users
+            WHERE email = %s
+        """, (email.lower(),))
+        
+        user = cur.fetchone()
+        return dict(user) if user else None
+
+
+def clean_expired_otp_codes() -> int:
+    with get_db_cursor() as cur:
+        cur.execute("""
+            DELETE FROM otp_codes
+            WHERE expires_at < NOW() - INTERVAL '1 day'
+        """)
+        
+        return cur.rowcount
 

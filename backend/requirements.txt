@@ -1,11 +1,8 @@
 # ============================================================================
 # Pain Telehealth Backend - Clean Stack (Python 3.12, 2025)
-# LangChain + OpenAI + Supabase + FastAPI + Postgres Vector
+# LangChain + OpenAI + PostgreSQL + FastAPI + pgvector + Resend
 # ============================================================================
 
-# ------------------------------
-# Core Framework
-# ------------------------------
 fastapi==0.115.0
 uvicorn[standard]==0.32.0
 python-dotenv==1.0.1
@@ -23,9 +20,10 @@ pgvector==0.2.5
 bcrypt==4.1.2  # Password hashing
 
 # ------------------------------
-# Supabase - REMOVED (Not used anymore)
+# PostgreSQL Direct Connection
 # ------------------------------
-# All Supabase packages removed - using local PostgreSQL instead
+# Using psycopg2 and psycopg3 for direct PostgreSQL access
+# No Supabase dependencies - 100% local database
 
 # ------------------------------
 # LangChain Stack (OpenAI + Postgres)
@@ -52,6 +50,11 @@ numpy==1.26.4
 # ------------------------------
 PyPDF2==3.0.1
 pymupdf==1.25.0
+
+# ------------------------------
+# Email Service
+# ------------------------------
+resend==2.4.0  # Email delivery service
 
 # ------------------------------
 # Utilities

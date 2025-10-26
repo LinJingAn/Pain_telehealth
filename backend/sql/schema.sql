@@ -1,26 +1,27 @@
--- ======================================================================
--- Pain Telehealth Database Schema (Supabase-Compatible)
--- ======================================================================
-
--- ----------------------------------------------------------------------
--- Extensions
--- ----------------------------------------------------------------------
 CREATE EXTENSION IF NOT EXISTS citext;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS vector;
 
--- ----------------------------------------------------------------------
--- Users (must come first for FK dependencies)
--- ----------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS users (
   user_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   email CITEXT UNIQUE NOT NULL,
+  email_verified BOOLEAN DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- ----------------------------------------------------------------------
--- Treatment Cards
--- ----------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS otp_codes (
+  id BIGSERIAL PRIMARY KEY,
+  email CITEXT NOT NULL,
+  otp_code VARCHAR(6) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL,
+  used BOOLEAN DEFAULT false,
+  used_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_otp_codes_email_expiry
+  ON otp_codes (email, expires_at DESC) WHERE NOT used;
+
 CREATE TABLE IF NOT EXISTS treatment_cards (
     id SERIAL PRIMARY KEY,
     card_id VARCHAR(64),
@@ -34,9 +35,6 @@ CREATE TABLE IF NOT EXISTS treatment_cards (
     metas_smart TEXT
 );
 
--- ----------------------------------------------------------------------
--- Clinical Knowledge Base
--- ----------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS clinical_kb (
     id BIGSERIAL PRIMARY KEY,
     title TEXT,
@@ -44,7 +42,7 @@ CREATE TABLE IF NOT EXISTS clinical_kb (
     page_no INT,
     chunk_index INT,
     content TEXT,
-    embedding VECTOR(1536),  -- OpenAI text-embedding-3-small dimension
+    embedding VECTOR(1536),
     meta JSONB DEFAULT '{}'::jsonb
 );
 
@@ -55,17 +53,14 @@ CREATE INDEX IF NOT EXISTS idx_clinical_kb_embedding
 CREATE INDEX IF NOT EXISTS idx_clinical_kb_source
     ON clinical_kb (source_path);
 
--- ----------------------------------------------------------------------
--- Chat Sessions and Messages
--- ----------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS chat_sessions (
     id BIGSERIAL PRIMARY KEY,
     created_at TIMESTAMPTZ DEFAULT now(),
-    patient_name TEXT,
-    mvi_score INT DEFAULT 0,
-    red_flags JSONB DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ DEFAULT now(),
     user_id UUID REFERENCES users(user_id) ON DELETE CASCADE,
-    session_state JSONB DEFAULT '{}'::jsonb
+    conversation_state JSONB DEFAULT '{}'::jsonb,
+    mvi_score INT DEFAULT 0,
+    red_flags JSONB DEFAULT '{}'::jsonb
 );
 
 CREATE TABLE IF NOT EXISTS chat_messages (
@@ -83,21 +78,15 @@ CREATE INDEX IF NOT EXISTS ix_chat_sessions_user_created
 CREATE INDEX IF NOT EXISTS ix_chat_messages_session_time
     ON chat_messages (session_id, created_at ASC);
 
--- ----------------------------------------------------------------------
--- Narrative Catalog
--- ----------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS narratives (
     id SERIAL PRIMARY KEY,
-    narrative_id VARCHAR(64) UNIQUE NOT NULL,  -- e.g., 'N01', 'N02'
+    narrative_id VARCHAR(64) UNIQUE NOT NULL,
     title TEXT NOT NULL,
     description TEXT,
     category VARCHAR(128),
     created_at TIMESTAMPTZ DEFAULT now()
 );
 
--- ----------------------------------------------------------------------
--- SMART Goals
--- ----------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS smart_goals (
     id BIGSERIAL PRIMARY KEY,
     session_id BIGINT REFERENCES chat_sessions(id) ON DELETE CASCADE,
@@ -109,7 +98,7 @@ CREATE TABLE IF NOT EXISTS smart_goals (
     achievable TEXT,
     relevant TEXT,
     time_bound TEXT,
-    status VARCHAR(32) DEFAULT 'active',  -- active, completed, abandoned
+    status VARCHAR(32) DEFAULT 'active',
     created_at TIMESTAMPTZ DEFAULT now(),
     updated_at TIMESTAMPTZ DEFAULT now()
 );
@@ -117,9 +106,6 @@ CREATE TABLE IF NOT EXISTS smart_goals (
 CREATE INDEX IF NOT EXISTS idx_smart_goals_session
     ON smart_goals (session_id);
 
--- ----------------------------------------------------------------------
--- Digital Diary Entries
--- ----------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS diary_entries (
     id BIGSERIAL PRIMARY KEY,
     session_id BIGINT REFERENCES chat_sessions(id) ON DELETE CASCADE,
@@ -137,13 +123,10 @@ CREATE TABLE IF NOT EXISTS diary_entries (
 CREATE INDEX IF NOT EXISTS idx_diary_entries_session
     ON diary_entries (session_id, entry_date DESC);
 
--- ----------------------------------------------------------------------
--- Diary Summaries
--- ----------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS diary_summaries (
     id BIGSERIAL PRIMARY KEY,
     session_id BIGINT REFERENCES chat_sessions(id) ON DELETE CASCADE,
-    summary_type VARCHAR(32) NOT NULL,  -- 'weekly', 'monthly'
+    summary_type VARCHAR(32) NOT NULL,
     start_date DATE NOT NULL,
     end_date DATE NOT NULL,
     avg_pain_intensity DECIMAL(3,1),
@@ -155,21 +138,15 @@ CREATE TABLE IF NOT EXISTS diary_summaries (
     created_at TIMESTAMPTZ DEFAULT now()
 );
 
--- ----------------------------------------------------------------------
--- Motivational Messages
--- ----------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS motivational_messages (
     id SERIAL PRIMARY KEY,
     message_id VARCHAR(64) UNIQUE NOT NULL,
-    context VARCHAR(128),  -- 'progress', 'struggling', 'milestone', 'general'
+    context VARCHAR(128),
     message_text TEXT NOT NULL,
     language VARCHAR(8) DEFAULT 'pt',
     created_at TIMESTAMPTZ DEFAULT now()
 );
 
--- ----------------------------------------------------------------------
--- MCR (Medical Conversation Response) Mappings
--- ----------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS mcr_mappings (
     id BIGSERIAL PRIMARY KEY,
     session_id BIGINT REFERENCES chat_sessions(id) ON DELETE CASCADE,

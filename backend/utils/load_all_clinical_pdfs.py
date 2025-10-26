@@ -8,7 +8,7 @@ sys.path.insert(0, backend_dir)
 from app.utils.pdf_loader import extract_pdf_pages  # noqa: E402
 from app.utils.chunker import chunk_text  # noqa: E402
 from app.llm.embeddings import embed_texts  # noqa: E402
-from app.core.supabase_client import get_supabase_admin_client  # noqa: E402
+from app.core.database import get_db_cursor  # noqa: E402
 from app.core.config import settings  # noqa: E402
 
 def load_clinical_pdf(pdf_path: str, use_openai: bool = True) -> dict:
@@ -58,23 +58,23 @@ def load_clinical_pdf(pdf_path: str, use_openai: bool = True) -> dict:
                 'chunks': 0
             }
         
-        supabase = get_supabase_admin_client()
         inserted = 0
         
-        for chunk, embedding in zip(all_chunks, embeddings):
-            supabase.table('clinical_kb').insert({
-                'title': filename,
-                'source_path': pdf_path,
-                'page_no': chunk['page_no'],
-                'chunk_index': chunk['chunk_index'],
-                'content': chunk['content'],
-                'embedding': embedding,
-                'meta': {
-                    'source': filename,
-                    'total_chunks': len(all_chunks)
-                }
-            }).execute()
-            inserted += 1
+        with get_db_cursor() as cur:
+            for chunk, embedding in zip(all_chunks, embeddings):
+                cur.execute("""
+                    INSERT INTO clinical_kb (title, source_path, page_no, chunk_index, content, embedding, meta)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb)
+                """, (
+                    filename,
+                    pdf_path,
+                    chunk['page_no'],
+                    chunk['chunk_index'],
+                    chunk['content'],
+                    embedding,
+                    '{"source": "' + filename + '", "total_chunks": ' + str(len(all_chunks)) + '}'
+                ))
+                inserted += 1
         
         return {
             'filename': filename,
@@ -93,7 +93,6 @@ def load_clinical_pdf(pdf_path: str, use_openai: bool = True) -> dict:
         }
 
 def load_all_pdfs(directory: str, use_openai: bool = True, clear_existing: bool = False):
-    # Find all PDF files
     pdf_files = []
     if os.path.isfile(directory) and directory.endswith('.pdf'):
         pdf_files = [directory]
@@ -105,7 +104,7 @@ def load_all_pdfs(directory: str, use_openai: bool = True, clear_existing: bool 
         print(f"ERROR No PDF files found in: {directory}")
         return
     
-    print("Hospital Clinical Knowledge Base Batch Loader (Supabase)")
+    print("Hospital Clinical Knowledge Base Batch Loader (PostgreSQL)")
     print("=" * 70)
     print(f"Folder Directory: {directory}")
     print(f"File Found {len(pdf_files)} PDF files")
@@ -113,10 +112,10 @@ def load_all_pdfs(directory: str, use_openai: bool = True, clear_existing: bool 
     
     if clear_existing:
         print("Clearing existing clinical knowledge base...")
-        supabase = get_supabase_admin_client()
         try:
-            supabase.table('clinical_kb').delete().neq('id', 0).execute()
-            print("   OK Cleared\n")
+            with get_db_cursor() as cur:
+                cur.execute("DELETE FROM clinical_kb")
+                print("   OK Cleared\n")
         except Exception as e:
             print(f"   WARNING Could not clear: {e}\n")
     
@@ -180,7 +179,7 @@ def main():
     
     if len(sys.argv) < 2:
         if os.path.exists(default_dir) and glob.glob(os.path.join(default_dir, '*.pdf')):
-            print("Folder No path specified, using default: data/clinical_pdfs/")
+            print("No path specified, using default: data/clinical_pdfs/")
             path = default_dir
         else:
             print("Usage: python load_all_clinical_pdfs.py <directory_or_pdf_file>")
