@@ -41,15 +41,16 @@ export default function ChatMessage({ sender, text, timestamp }: ChatMessageProp
         {sender === "bot" && (
           <button
             onClick={handleCopy}
-            className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-white hover:bg-gray-100 p-1.5 rounded-full shadow-md"
+            className="absolute -top-2 -right-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity bg-white hover:bg-gray-100 p-2 rounded-full shadow-md active:scale-95 touch-manipulation"
             title={copied ? "Copied!" : "Copy message"}
+            aria-label={copied ? "Copied!" : "Copy message"}
           >
             {copied ? (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="green" strokeWidth="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="green" strokeWidth="2" className="sm:w-4 sm:h-4">
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="sm:w-4 sm:h-4">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
               </svg>
