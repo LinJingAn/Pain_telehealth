@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 
 interface EmailInputProps {
   email: string;
@@ -7,9 +7,14 @@ interface EmailInputProps {
   onSubmit: () => void;
 }
 
-export default function EmailInput({ email, loading, onChange, onSubmit }: EmailInputProps) {
+export default function EmailInput({
+  email,
+  loading,
+  onChange,
+  onSubmit,
+}: EmailInputProps) {
   const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !loading) {
+    if (e.key === "Enter" && !loading) {
       onSubmit();
     }
   };
@@ -29,11 +34,10 @@ export default function EmailInput({ email, loading, onChange, onSubmit }: Email
         onClick={onSubmit}
         disabled={loading || !email.trim()}
         className="px-6 py-2 rounded-lg font-semibold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-        style={{ backgroundColor: email.trim() ? '#FF2D44' : '#ccc' }}
+        style={{ backgroundColor: email.trim() ? "#FF2D44" : "#ccc" }}
       >
         Start
       </button>
     </div>
   );
 }
-

@@ -2,7 +2,12 @@
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
 
-import { startSessionByEmail, getHistoryByEmail, sendMessageToBackend } from "../lib/api";
+import {
+  sendOTPToEmail,
+  verifyOTP,
+  getHistoryBySessionId,
+  sendMessageToBackend,
+} from "../lib/api";
 import { persistentStorage, sessionStorage } from "../lib/storage";
 import Notification from "../components/Notification";
 import ChatHeader from "../components/ChatHeader";
@@ -11,6 +16,7 @@ import EmailInput from "../components/EmailInput";
 import TypingIndicator from "../components/TypingIndicator";
 import LoadingScreen from "../components/LoadingScreen";
 import "../styles/chat.css";
+import OTPInput from "../components/OTPInput";
 
 interface ChatMessageType {
   sender: "user" | "bot";
@@ -24,12 +30,14 @@ interface UserMemory {
 
 interface NotificationType {
   message: string;
-  type: 'success' | 'error' | 'info';
+  type: "success" | "error" | "info";
 }
 
 export default function Home() {
   const [message, setMessage] = useState<string>("");
   const [email, setEmail] = useState<string>("");
+  const [otp, setOtp] = useState<string>("");
+  const [otpReceived, setOtpReceived] = useState<boolean>(false);
   const [isEmailRegistered, setIsEmailRegistered] = useState<boolean>(false);
   const [chatLog, setChatLog] = useState<ChatMessageType[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -40,11 +48,16 @@ export default function Home() {
   const [userId, setUserId] = useState<string | null>(null);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
-  const [notification, setNotification] = useState<NotificationType | null>(null);
+  const [notification, setNotification] = useState<NotificationType | null>(
+    null
+  );
 
   const [shouldShowWelcome, setShouldShowWelcome] = useState<boolean>(false);
 
-  const showNotification = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+  const showNotification = (
+    message: string,
+    type: "success" | "error" | "info" = "info"
+  ) => {
     setNotification({ message, type });
   };
 
@@ -64,29 +77,32 @@ export default function Home() {
         const savedUserId = persistentStorage.getUserId();
         const savedSessionId = sessionStorage.getSessionId();
         const savedChat = sessionStorage.getChatLog();
-        
+
         if (savedEmail && savedUserId && savedSessionId) {
           setEmail(savedEmail);
           setUserId(savedUserId);
           setSessionId(savedSessionId);
           setIsEmailRegistered(true);
-          
+
           if (savedChat && savedChat.length > 0) {
             setShouldShowWelcome(false);
             welcomeShownRef.current = true;
           } else {
-            const historyData = await getHistoryByEmail(savedEmail);
-            if (historyData.messages && historyData.messages.length > 0) {
-              const formattedHistory = historyData.messages.map((msg: any) => ({
-                sender: msg.role === 'user' ? 'user' : 'bot',
-                text: msg.text,
-                timestamp: new Date(msg.created_at)
-              }));
-              setChatLog(formattedHistory);
-              setShouldShowWelcome(false);
-              welcomeShownRef.current = true;
-            } else {
-              setShouldShowWelcome(true);
+            // Get history using session_id instead of email
+            if (savedSessionId) {
+              const historyData = await getHistoryBySessionId(savedSessionId);
+              if (historyData.messages && historyData.messages.length > 0) {
+                const formattedHistory = historyData.messages.map((msg: any) => ({
+                  sender: msg.role === "user" ? "user" : "bot",
+                  text: msg.content,
+                  timestamp: new Date(msg.created_at),
+                }));
+                setChatLog(formattedHistory);
+                setShouldShowWelcome(false);
+                welcomeShownRef.current = true;
+              } else {
+                setShouldShowWelcome(true);
+              }
             }
           }
         } else {
@@ -133,7 +149,6 @@ export default function Home() {
       if (savedExpanded !== null) {
         setIsExpanded(savedExpanded);
       }
-
     } catch (e) {
       console.error("Failed to hydrate client state from storage:", e);
     }
@@ -152,13 +167,16 @@ export default function Home() {
   useEffect(() => {
     persistentStorage.setIsExpanded(isExpanded);
     if (window.parent !== window) {
-      window.parent.postMessage({
-        type: 'PTC_RESIZE',
-        payload: {
-          width: isExpanded ? window.innerWidth : 400,
-          height: isExpanded ? window.innerHeight : 560
-        }
-      }, '*');
+      window.parent.postMessage(
+        {
+          type: "PTC_RESIZE",
+          payload: {
+            width: isExpanded ? window.innerWidth : 400,
+            height: isExpanded ? window.innerHeight : 560,
+          },
+        },
+        "*"
+      );
     }
   }, [isExpanded]);
 
@@ -203,7 +221,7 @@ export default function Home() {
     }
     return;
   }, []);
-  
+
   const typeEffect = useCallback((fullText: string) => {
     return new Promise<void>((resolve) => {
       const words = fullText.split(" ");
@@ -277,26 +295,38 @@ export default function Home() {
 
   useEffect(() => {
     async function showWelcome() {
-      if (shouldShowWelcome && !isInitializing && !welcomeShownRef.current && chatLog.length === 0) {
+      if (
+        shouldShowWelcome &&
+        !isInitializing &&
+        !welcomeShownRef.current &&
+        chatLog.length === 0
+      ) {
         welcomeShownRef.current = true;
         setShouldShowWelcome(false);
         setLoading(true);
         botReplyAddedRef.current = false;
-        
+
         let welcomeText;
         if (!isEmailRegistered) {
           welcomeText = "Por favor, insira seu e-mail.";
         } else {
-          welcomeText = "Olá! 👋 Sou o assistente de saúde da Pain Telehealth, especializado em ajudar pessoas com dor crônica.\n\nPosso te ajudar a entender melhor sua dor, encontrar estratégias de alívio e criar um plano personalizado de autocuidado.\n\nComo posso te ajudar hoje?";
+          welcomeText =
+            "Olá! 👋 Sou o assistente de saúde da Pain Telehealth, especializado em ajudar pessoas com dor crônica.\n\nPosso te ajudar a entender melhor sua dor, encontrar estratégias de alívio e criar um plano personalizado de autocuidado.\n\nComo posso te ajudar hoje?";
         }
-        
+
         await typeEffect(welcomeText);
-        
+
         setLoading(false);
       }
     }
     showWelcome();
-  }, [shouldShowWelcome, isInitializing, typeEffect, chatLog.length, isEmailRegistered]);
+  }, [
+    shouldShowWelcome,
+    isInitializing,
+    typeEffect,
+    chatLog.length,
+    isEmailRegistered,
+  ]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event?.target?.files?.[0] ?? null;
@@ -311,8 +341,11 @@ export default function Home() {
   const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setMessage(e.target.value);
     if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 128)}px`;
+      textareaRef.current.style.height = "auto";
+      textareaRef.current.style.height = `${Math.min(
+        textareaRef.current.scrollHeight,
+        128
+      )}px`;
     }
   };
 
@@ -323,46 +356,83 @@ export default function Home() {
     }
   };
 
-  const handleEmailSubmit = async () => {
-    if (!email.trim() || !email.includes('@')) {
-      showNotification('Por favor, insira um endereço de e-mail válido', 'error');
+  const handleOTPsend = async () => {
+    if (!email.trim() || !email.includes("@")) {
+      showNotification(
+        "Por favor, insira um endereço de e-mail válido",
+        "error"
+      );
       return;
     }
 
     setLoading(true);
     try {
-      const sessionData = await startSessionByEmail(email.trim());
-      
+      await sendOTPToEmail(email.trim());
+      showNotification("Código OTP enviado para o seu e-mail.", "success");
+      setOtpReceived(true);
+    } catch (error) {
+      console.error("Failed to send OTP:", error);
+      showNotification(
+        "Falha ao enviar o código OTP. Por favor, tente novamente.",
+        "error"
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOTP = async () => {
+    if (!otp.trim() || otp.length !== 6) {
+      showNotification(
+        "Por favor, insira um código OTP válido de 6 dígitos",
+        "error"
+      );
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const sessionData = await verifyOTP(email.trim(), otp);
+
       persistentStorage.setUserEmail(email.trim());
       persistentStorage.setUserId(sessionData.user_id);
       sessionStorage.setSessionId(sessionData.session_id);
-      
+
       setUserId(sessionData.user_id);
       setSessionId(sessionData.session_id);
       setIsEmailRegistered(true);
-      
+      setOtpReceived(false);
+      setOtp("");
+
       setChatLog([]);
       welcomeShownRef.current = false;
-      
-      const historyData = await getHistoryByEmail(email.trim());
-      
+
+      // Get history using session_id from response
+      const historyData = await getHistoryBySessionId(sessionData.session_id);
+
       if (historyData.messages && historyData.messages.length > 0) {
         const formattedHistory = historyData.messages.map((msg: any) => ({
-          sender: msg.role === 'user' ? 'user' : 'bot',
-          text: msg.text,
-          timestamp: new Date(msg.created_at)
+          sender: msg.role === "user" ? "user" : "bot",
+          text: msg.content,
+          timestamp: new Date(msg.created_at),
         }));
         setChatLog(formattedHistory);
-        showNotification('Bem-vindo de volta! Histórico de chat carregado.', 'success');
+        showNotification(
+          "Bem-vindo de volta! Histórico de chat carregado.",
+          "success"
+        );
         setShouldShowWelcome(false);
         welcomeShownRef.current = true;
       } else {
-        showNotification('Sessão iniciada com sucesso!', 'success');
+        showNotification("Sessão iniciada com sucesso!", "success");
         setShouldShowWelcome(true);
       }
     } catch (error) {
-      console.error('Failed to register email:', error);
-      showNotification('Falha ao iniciar a sessão. Por favor, tente novamente.', 'error');
+      console.error("Failed to verify OTP:", error);
+      showNotification(
+        "Código OTP inválido. Por favor, tente novamente.",
+        "error"
+      );
     } finally {
       setLoading(false);
     }
@@ -377,23 +447,23 @@ export default function Home() {
       { sender: "user", text: userMessage, timestamp: new Date() },
     ]);
     setMessage("");
-    
+
     setLoading(true);
-    setBotTypingText(""); 
+    setBotTypingText("");
     botReplyAddedRef.current = false;
     abortControllerRef.current = new AbortController();
     const signal = abortControllerRef.current.signal;
 
     try {
       if (!sessionId) throw new Error("Session not initialized.");
-      
+
       const res = await sendMessageToBackend(sessionId, userMessage);
-      const replyText = res.response || "No response from backend.";
-      
-      if (res.action) {
-        // console.log('Action received:', res.action);
+      const replyText = res.bot_response || "No response from backend.";
+
+      if (res.conversation_state) {
+        // Update conversation state if needed
       }
-      
+
       if (!signal.aborted) await typeEffect(replyText);
     } catch (err: any) {
       setChatLog((prev) => [
@@ -414,13 +484,13 @@ export default function Home() {
   return (
     <div
       className={`h-screen flex flex-col font-inter transition-all duration-500 ease-in-out cursor-default bg-white text-gray-900 ${
-        isExpanded ? 'w-full' : ''
+        isExpanded ? "w-full" : ""
       }`}
     >
-      <ChatHeader 
+      <ChatHeader
         onClose={() => {
           if (window.parent !== window) {
-            window.parent.postMessage({ type: 'PTC_CLOSE' }, '*');
+            window.parent.postMessage({ type: "PTC_CLOSE" }, "*");
           }
         }}
       />
@@ -461,12 +531,28 @@ export default function Home() {
 
       <div className="flex items-center gap-2 px-4 py-3 border-t bg-white border-gray-300 shadow-sm">
         {!isEmailRegistered ? (
-          <EmailInput
-            email={email}
-            loading={loading}
-            onChange={setEmail}
-            onSubmit={handleEmailSubmit}
-          />
+          <>
+            {!otpReceived ? (
+              <EmailInput
+                email={email}
+                loading={loading}
+                onChange={setEmail}
+                onSubmit={handleOTPsend}
+              />
+            ) : (
+              <OTPInput
+                email={email}
+                otp={otp}
+                loading={loading}
+                onChange={setOtp}
+                onSubmit={handleVerifyOTP}
+                onResend={() => {
+                  setOtp("");
+                  void handleOTPsend();
+                }}
+              />
+            )}
+          </>
         ) : (
           <>
             <input
@@ -483,8 +569,17 @@ export default function Home() {
               aria-label="Attach file"
               className="flex-shrink-0 p-2 rounded-lg transition-all hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
               </svg>
             </button>
 
@@ -494,11 +589,20 @@ export default function Home() {
               aria-label="Emoji picker"
               className="flex-shrink-0 p-2 rounded-lg transition-all hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10"/>
-                <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
-                <line x1="9" y1="9" x2="9.01" y2="9"/>
-                <line x1="15" y1="9" x2="15.01" y2="9"/>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+                <line x1="9" y1="9" x2="9.01" y2="9" />
+                <line x1="15" y1="9" x2="15.01" y2="9" />
               </svg>
             </button>
 
@@ -513,7 +617,7 @@ export default function Home() {
                   if (!loading && (message.trim() || selectedFile)) {
                     void sendMessage();
                     if (textareaRef.current) {
-                      textareaRef.current.style.height = 'auto';
+                      textareaRef.current.style.height = "auto";
                     }
                   }
                 }
@@ -522,12 +626,12 @@ export default function Home() {
               aria-label="Type your message"
               rows={1}
               className="flex-1 px-3 py-2 rounded-lg border-none focus:outline-none focus:ring-0 placeholder-gray-400 text-sm resize-none max-h-32 overflow-y-auto bg-gray-100 text-gray-900 focus:bg-red-200 disabled:opacity-100 disabled:cursor-not-allowed transition-all duration-200"
-              style={{ minHeight: '40px' }}
+              style={{ minHeight: "40px" }}
             />
 
             <button
               onClick={loading ? stopTyping : () => void sendMessage()}
-              disabled={(!message.trim() && !selectedFile && !loading)}
+              disabled={!message.trim() && !selectedFile && !loading}
               aria-label={loading ? "Stop generating response" : "Send message"}
               className={`flex-shrink-0 p-2 rounded-full transition-all transform active:scale-95 ${
                 loading
@@ -536,12 +640,26 @@ export default function Home() {
               } disabled:opacity-40 disabled:cursor-not-allowed text-white`}
             >
               {loading ? (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="6" y="6" width="12" height="12"/>
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="6" y="6" width="12" height="12" />
                 </svg>
               ) : (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
                 </svg>
               )}
             </button>
