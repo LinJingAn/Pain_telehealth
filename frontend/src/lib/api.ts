@@ -84,6 +84,24 @@ export async function sendMessageToBackend(
   return res.json();
 }
 
+export async function deleteSession(sessionId: number) {
+  const res = await fetch(`${API_BASE}/auth/session/${sessionId}`, {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!res.ok) {
+    const error = await res
+      .json()
+      .catch(() => ({ detail: "Failed to delete session" }));
+    throw new Error(error.detail || "Failed to delete session");
+  }
+
+  return res.json();
+}
+
 export async function checkHealth() {
   try {
     const res = await fetch(`${API_BASE}/auth/health`);

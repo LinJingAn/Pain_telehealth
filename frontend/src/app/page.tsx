@@ -7,6 +7,7 @@ import {
   verifyOTP,
   getHistoryBySessionId,
   sendMessageToBackend,
+  deleteSession,
 } from "../lib/api";
 import { persistentStorage, sessionStorage } from "../lib/storage";
 import Notification from "../components/Notification";
@@ -15,6 +16,7 @@ import ChatMessage from "../components/ChatMessage";
 import EmailInput from "../components/EmailInput";
 import TypingIndicator from "../components/TypingIndicator";
 import LoadingScreen from "../components/LoadingScreen";
+import ConfirmModal from "../components/ConfirmModal";
 import "../styles/chat.css";
 import OTPInput from "../components/OTPInput";
 
@@ -53,6 +55,7 @@ export default function Home() {
   );
 
   const [shouldShowWelcome, setShouldShowWelcome] = useState<boolean>(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
 
   const showNotification = (
     message: string,
@@ -407,7 +410,6 @@ export default function Home() {
       setChatLog([]);
       welcomeShownRef.current = false;
 
-      // Get history using session_id from response
       const historyData = await getHistoryBySessionId(sessionData.session_id);
 
       if (historyData.messages && historyData.messages.length > 0) {
@@ -461,7 +463,6 @@ export default function Home() {
       const replyText = res.bot_response || "No response from backend.";
 
       if (res.conversation_state) {
-        // Update conversation state if needed
       }
 
       if (!signal.aborted) await typeEffect(replyText);
@@ -476,6 +477,37 @@ export default function Home() {
       abortControllerRef.current = null;
     }
   }, [message, loading, sessionId, typeEffect]);
+
+  const handleDeleteSession = async () => {
+    if (!sessionId) return;
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDeleteSession = async () => {
+    setShowDeleteConfirm(false);
+    
+    if (!sessionId) return;
+
+    setLoading(true);
+    try {
+      await deleteSession(sessionId);
+      
+      sessionStorage.setSessionId(null);
+      sessionStorage.setChatLog([]);
+      setChatLog([]);
+      setSessionId(null);
+      
+      setShouldShowWelcome(true);
+      welcomeShownRef.current = false;
+      
+      showNotification("Sessão excluída com sucesso", "success");
+    } catch (error) {
+      console.error("Failed to delete session:", error);
+      showNotification("Falha ao excluir a sessão", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   if (isInitializing) {
     return <LoadingScreen />;
@@ -493,6 +525,7 @@ export default function Home() {
             window.parent.postMessage({ type: "PTC_CLOSE" }, "*");
           }
         }}
+        onDeleteSession={isEmailRegistered ? handleDeleteSession : undefined}
       />
 
       {notification && (
@@ -681,6 +714,16 @@ export default function Home() {
           </button>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={showDeleteConfirm}
+        title="Excluir Sessão"
+        message="Tem certeza que deseja excluir esta sessão? Todas as mensagens serão perdidas."
+        confirmText="Excluir"
+        cancelText="Cancelar"
+        onConfirm={confirmDeleteSession}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
     </div>
   );
 }
