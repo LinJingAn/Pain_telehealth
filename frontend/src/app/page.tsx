@@ -277,10 +277,9 @@ export default function Home() {
 
   useEffect(() => {
     async function showWelcome() {
-      // Only show welcome message once when shouldShowWelcome is explicitly set to true
       if (shouldShowWelcome && !isInitializing && !welcomeShownRef.current && chatLog.length === 0) {
         welcomeShownRef.current = true;
-        setShouldShowWelcome(false); // Immediately clear to prevent re-triggering
+        setShouldShowWelcome(false);
         setLoading(true);
         botReplyAddedRef.current = false;
         
@@ -342,15 +341,12 @@ export default function Home() {
       setSessionId(sessionData.session_id);
       setIsEmailRegistered(true);
       
-      // Clear the "Por favor, insira seu e-mail" message
       setChatLog([]);
       welcomeShownRef.current = false;
       
-      // Check if user has existing chat history
       const historyData = await getHistoryByEmail(email.trim());
       
       if (historyData.messages && historyData.messages.length > 0) {
-        // Returning user with history - load history, NO welcome message
         const formattedHistory = historyData.messages.map((msg: any) => ({
           sender: msg.role === 'user' ? 'user' : 'bot',
           text: msg.text,
@@ -359,12 +355,10 @@ export default function Home() {
         setChatLog(formattedHistory);
         showNotification('Bem-vindo de volta! Histórico de chat carregado.', 'success');
         setShouldShowWelcome(false);
-        welcomeShownRef.current = true; // Mark as shown so it won't appear
+        welcomeShownRef.current = true;
       } else {
-        // Brand new session - SHOW welcome message
         showNotification('Sessão iniciada com sucesso!', 'success');
         setShouldShowWelcome(true);
-        // welcomeShownRef will be set by the welcome effect
       }
     } catch (error) {
       console.error('Failed to register email:', error);
@@ -384,9 +378,8 @@ export default function Home() {
     ]);
     setMessage("");
     
-    // Set loading immediately and ensure it triggers re-render
     setLoading(true);
-    setBotTypingText(""); // Explicitly set to empty to show dots
+    setBotTypingText(""); 
     botReplyAddedRef.current = false;
     abortControllerRef.current = new AbortController();
     const signal = abortControllerRef.current.signal;
