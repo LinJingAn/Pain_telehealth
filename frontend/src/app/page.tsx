@@ -488,7 +488,7 @@ export default function Home() {
     
     if (!sessionId) return;
 
-    setLoading(true);
+    setIsInitializing(true);
     try {
       await deleteSession(sessionId);
       
@@ -505,7 +505,9 @@ export default function Home() {
       console.error("Failed to delete session:", error);
       showNotification("Falha ao excluir a sessão", "error");
     } finally {
-      setLoading(false);
+      setTimeout(() => {
+        setIsInitializing(false);
+      }, 800);
     }
   };
 
