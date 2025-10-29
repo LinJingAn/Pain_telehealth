@@ -78,19 +78,19 @@ def send_otp_email(email: str, otp_code: str, language: str = "pt") -> bool:
             </body>
             </html>
             """
-        
+
         params = {
             "from": settings.resend_from_email,
             "to": [email],
             "subject": subject,
-            "html": html_content
+            "html": html_content,
         }
-        
+
         response = resend.Emails.send(params)
-        
+
         print(f"✅ OTP email sent to {email} (ID: {response.get('id')})")
         return True
-        
+
     except Exception as e:
         print(f"❌ Failed to send OTP email to {email}: {e}")
         return False
@@ -196,29 +196,26 @@ def send_welcome_email(email: str, language: str = "pt") -> bool:
             </body>
             </html>
             """
-        
+
         params = {
             "from": settings.resend_from_email,
             "to": [email],
             "subject": subject,
-            "html": html_content
+            "html": html_content,
         }
-        
+
         response = resend.Emails.send(params)
-        
+
         print(f"✅ Welcome email sent to {email} (ID: {response.get('id')})")
         return True
-        
+
     except Exception as e:
         print(f"❌ Failed to send welcome email to {email}: {e}")
         return False
 
 
 def send_custom_email(
-    email: str,
-    subject: str,
-    html_content: str,
-    from_email: Optional[str] = None
+    email: str, subject: str, html_content: str, from_email: Optional[str] = None
 ) -> bool:
 
     try:
@@ -226,15 +223,14 @@ def send_custom_email(
             "from": from_email or settings.resend_from_email,
             "to": [email],
             "subject": subject,
-            "html": html_content
+            "html": html_content,
         }
-        
+
         response = resend.Emails.send(params)
-        
+
         print(f"✅ Custom email sent to {email} (ID: {response.get('id')})")
         return True
-        
+
     except Exception as e:
         print(f"❌ Failed to send custom email to {email}: {e}")
         return False
-

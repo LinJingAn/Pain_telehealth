@@ -8,6 +8,7 @@ FastAPI app with:
 - Safety & ethical guardrails
 - Portuguese-first responses
 """
+
 import time
 import json
 from fastapi import FastAPI, Request
@@ -27,13 +28,14 @@ app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="AI-powered clinical chatbot for chronic pain self-management",
-    debug=settings.debug
+    debug=settings.debug,
 )
 
 
 # ============================================================================
 # HTTP Request Logging Middleware
 # ============================================================================
+
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
@@ -63,9 +65,11 @@ async def log_requests(request: Request, call_next):
                     print(f"Body: {json.dumps(body_json, indent=2)}")
                 except Exception:
                     print(f"Body: {body.decode()[:200]}...")
+
             # Rebuild the request with a new receive stream (ASGI safe)
             async def receive():
                 return {"type": "http.request", "body": body, "more_body": False}
+
             request = Request(request.scope, receive)
         except Exception as e:
             print(f"⚠️ Failed to read request body: {e}")
@@ -119,6 +123,7 @@ app.include_router(assessment_router)
 # Root Endpoint
 # ============================================================================
 
+
 @app.get("/")
 def root():
     """Root endpoint - API info"""
@@ -131,8 +136,8 @@ def root():
             "auth": "/auth/session, /auth/history",
             "chat": "/chat/message",
             "assessment": "/assessment/*",
-            "docs": "/docs"
-        }
+            "docs": "/docs",
+        },
     }
 
 
@@ -142,13 +147,14 @@ def health():
     return {
         "status": "healthy",
         "service": settings.app_name,
-        "version": settings.app_version
+        "version": settings.app_version,
     }
 
 
 # ============================================================================
 # Startup/Shutdown Events
 # ============================================================================
+
 
 @app.on_event("startup")
 async def startup_event():
@@ -176,15 +182,10 @@ if __name__ == "__main__":
     import uvicorn
     import sys
     from pathlib import Path
-    
+
     # Add parent directory to path so 'app' module can be found
     backend_dir = Path(__file__).parent.parent
     if str(backend_dir) not in sys.path:
         sys.path.insert(0, str(backend_dir))
-    
-    uvicorn.run(
-        "app.main:app",
-        host="0.0.0.0",
-        port=8000,
-        reload=settings.debug
-    )
+
+    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=settings.debug)

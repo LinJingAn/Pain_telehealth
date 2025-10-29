@@ -4,89 +4,152 @@ from typing import Dict, Any, Optional, Tuple
 
 def detect_pain_intent(text: str) -> bool:
     text_lower = text.lower()
-    
+
     pt_pain = [
-        'dor', 'doendo', 'dolorido', 'dolorida', 'machuca', 'machucado',
-        'sofrendo', 'sofrer', 'incomoda', 'incomodando',
-        'latejando', 'queimando', 'ardendo', 'pulsando',
-        'não aguento', 'não suporto', 'insuportável',
-        'remédio', 'medicamento', 'analgésico'
+        "dor",
+        "doendo",
+        "dolorido",
+        "dolorida",
+        "machuca",
+        "machucado",
+        "sofrendo",
+        "sofrer",
+        "incomoda",
+        "incomodando",
+        "latejando",
+        "queimando",
+        "ardendo",
+        "pulsando",
+        "não aguento",
+        "não suporto",
+        "insuportável",
+        "remédio",
+        "medicamento",
+        "analgésico",
     ]
-    
+
     en_pain = [
-        'pain', 'hurt', 'hurting', 'ache', 'aching', 'sore',
-        'suffering', 'discomfort', 'uncomfortable',
-        'throbbing', 'burning', 'sharp', 'pulsing',
-        'can\'t stand', 'unbearable', 'terrible',
-        'medicine', 'medication', 'painkiller'
+        "pain",
+        "hurt",
+        "hurting",
+        "ache",
+        "aching",
+        "sore",
+        "suffering",
+        "discomfort",
+        "uncomfortable",
+        "throbbing",
+        "burning",
+        "sharp",
+        "pulsing",
+        "can't stand",
+        "unbearable",
+        "terrible",
+        "medicine",
+        "medication",
+        "painkiller",
     ]
-    
+
     all_keywords = pt_pain + en_pain
-    
+
     return any(keyword in text_lower for keyword in all_keywords)
 
 
 def detect_pain_location(text: str) -> Optional[str]:
     text_lower = text.lower()
-    
+
     locations = {
-        'head': [
-            'cabeça', 'head', 'crânio', 'testa', 'enxaqueca', 'migraine',
-            'têmpora', 'temple', 'nuca', 'neck'
+        "head": [
+            "cabeça",
+            "head",
+            "crânio",
+            "testa",
+            "enxaqueca",
+            "migraine",
+            "têmpora",
+            "temple",
+            "nuca",
+            "neck",
         ],
-        'back': [
-            'costas', 'back', 'coluna', 'spine', 'lombar', 'lumbar',
-            'cervical', 'torácica', 'thoracic', 'ombro', 'shoulder'
+        "back": [
+            "costas",
+            "back",
+            "coluna",
+            "spine",
+            "lombar",
+            "lumbar",
+            "cervical",
+            "torácica",
+            "thoracic",
+            "ombro",
+            "shoulder",
         ],
-        'abdomen': [
-            'barriga', 'abdômen', 'abdomen', 'estômago', 'stomach',
-            'intestino', 'intestine', 'ventre', 'belly'
+        "abdomen": [
+            "barriga",
+            "abdômen",
+            "abdomen",
+            "estômago",
+            "stomach",
+            "intestino",
+            "intestine",
+            "ventre",
+            "belly",
         ],
-        'joints': [
-            'joelho', 'knee', 'cotovelo', 'elbow', 'articulação', 'joint',
-            'pulso', 'wrist', 'tornozelo', 'ankle', 'quadril', 'hip'
+        "joints": [
+            "joelho",
+            "knee",
+            "cotovelo",
+            "elbow",
+            "articulação",
+            "joint",
+            "pulso",
+            "wrist",
+            "tornozelo",
+            "ankle",
+            "quadril",
+            "hip",
         ],
     }
-    
+
     for location, keywords in locations.items():
         if any(keyword in text_lower for keyword in keywords):
             return location
-    
-    return 'general'
+
+    return "general"
 
 
 def detect_pain_quality(text: str) -> list[str]:
     text_lower = text.lower()
-    
+
     qualities = {
-        'sharp': ['aguda', 'sharp', 'pontada', 'stabbing', 'picada'],
-        'burning': ['queimando', 'burning', 'ardendo', 'ardor', 'queimação'],
-        'throbbing': ['latejando', 'throbbing', 'pulsando', 'pulsante'],
-        'pressing': ['pressão', 'pressure', 'peso', 'heavy', 'aperto', 'tight'],
-        'radiating': ['irradia', 'radiating', 'espalha', 'spreading'],
+        "sharp": ["aguda", "sharp", "pontada", "stabbing", "picada"],
+        "burning": ["queimando", "burning", "ardendo", "ardor", "queimação"],
+        "throbbing": ["latejando", "throbbing", "pulsando", "pulsante"],
+        "pressing": ["pressão", "pressure", "peso", "heavy", "aperto", "tight"],
+        "radiating": ["irradia", "radiating", "espalha", "spreading"],
     }
-    
+
     detected = []
     for quality, keywords in qualities.items():
         if any(keyword in text_lower for keyword in keywords):
             detected.append(quality)
-    
+
     return detected
 
 
 def get_empathy_response(language: str = "pt") -> str:
     responses = {
         "pt": "Entendo. Sinto muito que você esteja com dor. Vou te ajudar agora.",
-        "en": "I understand. I'm sorry that you're in pain. Let me help you now."
+        "en": "I understand. I'm sorry that you're in pain. Let me help you now.",
     }
-    
+
     return responses.get(language, responses["pt"])
 
 
 def get_location_question(language: str = "pt") -> str:
     questions = {
         "pt": "Onde exatamente você sente a dor?",
-        "en": "Where exactly do you feel the pain?"
+        "en": "Where exactly do you feel the pain?",
     }
     return questions.get(language, questions["pt"])
 
@@ -94,7 +157,7 @@ def get_location_question(language: str = "pt") -> str:
 def get_quality_question(language: str = "pt") -> str:
     questions = {
         "pt": "Como você descreveria essa dor — é aguda, em pressão, queimando ou pesada?",
-        "en": "How would you describe this pain — is it sharp, pressing, burning, or heavy?"
+        "en": "How would you describe this pain — is it sharp, pressing, burning, or heavy?",
     }
     return questions.get(language, questions["pt"])
 
@@ -103,56 +166,62 @@ def get_associated_symptoms_question(pain_type: str, language: str = "pt") -> st
     questions = {
         "head": {
             "pt": "Você também sente náusea, tontura ou sensibilidade à luz?",
-            "en": "Do you also feel nausea, dizziness, or sensitivity to light?"
+            "en": "Do you also feel nausea, dizziness, or sensitivity to light?",
         },
         "back": {
             "pt": "A dor irradia para as pernas ou você sente formigamento?",
-            "en": "Does the pain radiate to your legs or do you feel tingling?"
+            "en": "Does the pain radiate to your legs or do you feel tingling?",
         },
         "abdomen": {
             "pt": "Você tem náusea, vômito ou mudanças no intestino?",
-            "en": "Do you have nausea, vomiting, or changes in bowel movements?"
+            "en": "Do you have nausea, vomiting, or changes in bowel movements?",
         },
         "general": {
             "pt": "Você sente outros sintomas junto com a dor?",
-            "en": "Do you feel other symptoms along with the pain?"
-        }
+            "en": "Do you feel other symptoms along with the pain?",
+        },
     }
-    
-    return questions.get(pain_type, questions["general"]).get(language, questions[pain_type]["pt"])
+
+    return questions.get(pain_type, questions["general"]).get(
+        language, questions[pain_type]["pt"]
+    )
 
 
-def get_helpful_response(pain_type: str, pain_qualities: list[str], language: str = "pt") -> str:
+def get_helpful_response(
+    pain_type: str, pain_qualities: list[str], language: str = "pt"
+) -> str:
     responses = {
         "head": {
             "pt": "Parece ser uma dor de cabeça tensional. Tente relaxar o pescoço e os ombros, mantenha-se hidratado e descanse um pouco.",
-            "en": "It sounds like a tension headache. Try to relax your neck and shoulders, stay hydrated, and get some rest."
+            "en": "It sounds like a tension headache. Try to relax your neck and shoulders, stay hydrated, and get some rest.",
         },
         "back": {
             "pt": "Dor nas costas pode ser aliviada com alongamentos suaves e postura adequada. Evite ficar na mesma posição por muito tempo e considere aplicar compressas mornas.",
-            "en": "Back pain can be relieved with gentle stretching and proper posture. Avoid staying in the same position for too long and consider applying warm compresses."
+            "en": "Back pain can be relieved with gentle stretching and proper posture. Avoid staying in the same position for too long and consider applying warm compresses.",
         },
         "abdomen": {
             "pt": "Dor abdominal pode ter várias causas. É importante observar se há febre, vômito ou sangue nas fezes.",
-            "en": "Abdominal pain can have many causes. It's important to note if there's a fever, vomiting, or blood in the stool."
+            "en": "Abdominal pain can have many causes. It's important to note if there's a fever, vomiting, or blood in the stool.",
         },
         "joints": {
             "pt": "Dor nas articulações pode melhorar com movimentos suaves e descanso alternado. Evite esforços excessivos e considere aplicar gelo se houver inchaço.",
-            "en": "Joint pain can improve with gentle movements and alternating rest. Avoid excessive strain and consider applying ice if there's swelling."
+            "en": "Joint pain can improve with gentle movements and alternating rest. Avoid excessive strain and consider applying ice if there's swelling.",
         },
         "general": {
             "pt": "A dor que você está sentindo pode ter diferentes origens. Vamos entender melhor sua situação para que eu possa te ajudar adequadamente.",
-            "en": "The pain you're feeling can have different origins. Let's better understand your situation so I can help you appropriately."
-        }
+            "en": "The pain you're feeling can have different origins. Let's better understand your situation so I can help you appropriately.",
+        },
     }
-    
-    return responses.get(pain_type, responses["general"]).get(language, responses[pain_type]["pt"])
+
+    return responses.get(pain_type, responses["general"]).get(
+        language, responses[pain_type]["pt"]
+    )
 
 
 def get_pain_type_clarification_question(language: str = "pt") -> str:
     questions = {
         "pt": "Essa dor é nova ou você já convive com ela há algum tempo?",
-        "en": "Is this pain new or have you been living with it for some time?"
+        "en": "Is this pain new or have you been living with it for some time?",
     }
     return questions.get(language, questions["pt"])
 
@@ -160,42 +229,39 @@ def get_pain_type_clarification_question(language: str = "pt") -> str:
 def get_duration_question(language: str = "pt") -> str:
     questions = {
         "pt": "Há quanto tempo você sente essa dor?",
-        "en": "How long have you been experiencing this pain?"
+        "en": "How long have you been experiencing this pain?",
     }
     return questions.get(language, questions["pt"])
 
 
 def process_module_1(
-    user_message: str,
-    conversation_state: Dict[str, Any],
-    language: str = "pt"
+    user_message: str, conversation_state: Dict[str, Any], language: str = "pt"
 ) -> Tuple[str, Dict[str, Any]]:
     has_pain = detect_pain_intent(user_message)
-    
+
     if not has_pain:
         greeting = {
             "pt": "Olá! Estou aqui para te ajudar a entender e gerenciar sua dor. Como você está se sentindo hoje?",
-            "en": "Hello! I'm here to help you understand and manage your pain. How are you feeling today?"
+            "en": "Hello! I'm here to help you understand and manage your pain. How are you feeling today?",
         }
         return greeting.get(language, greeting["pt"]), conversation_state
-    
+
     response_parts = []
-    
+
     if not conversation_state.get("empathy_shown"):
         response_parts.append(get_empathy_response(language))
         conversation_state["empathy_shown"] = True
-    
+
     pain_location = detect_pain_location(user_message)
     pain_qualities = detect_pain_quality(user_message)
-    
+
     conversation_state["pain_type"] = pain_location
-    
+
     pain_type_q = get_pain_type_clarification_question(language)
     response_parts.append(pain_type_q)
-    
-    conversation_state["last_question"] = "pain_type_clarification"
-    
-    final_response = "\n\n".join(response_parts)
-    
-    return final_response, conversation_state
 
+    conversation_state["last_question"] = "pain_type_clarification"
+
+    final_response = "\n\n".join(response_parts)
+
+    return final_response, conversation_state

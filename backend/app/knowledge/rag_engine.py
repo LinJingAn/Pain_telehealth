@@ -87,7 +87,10 @@ def generate_educational_response(
                 "Based on this, respond briefly and empathetically, ending with a question."
             )
 
-        messages = [SystemMessage(content=system_prompt), HumanMessage(content=question)]
+        messages = [
+            SystemMessage(content=system_prompt),
+            HumanMessage(content=question),
+        ]
         response = llm.invoke(messages)
         return response.content.strip()
 
@@ -118,6 +121,7 @@ def query_rag_system(
 
 def load_pdf_documents(pdf_paths: List[str]) -> List[Document]:
     from langchain_community.document_loaders import PyPDFLoader
+
     all_docs = []
     for pdf_path in pdf_paths:
         try:

@@ -8,22 +8,19 @@ from app.core.config import settings
 def get_openai_client() -> OpenAI:
     if not settings.openai_api_key:
         raise ValueError("OpenAI API key not configured. Set OPENAI_API_KEY in .env")
-    
+
     return OpenAI(api_key=settings.openai_api_key, timeout=60.0)
 
 
 def embed_text(text: str, model: str = None) -> List[float]:
     if not text or not text.strip():
         raise ValueError("Text cannot be empty")
-    
+
     client = get_openai_client()
     model = model or settings.openai_embed_model
-    
-    response = client.embeddings.create(
-        input=text,
-        model=model
-    )
-    
+
+    response = client.embeddings.create(input=text, model=model)
+
     return response.data[0].embedding
 
 
@@ -36,19 +33,19 @@ def embed_texts(
 ) -> List[List[float]]:
     if not texts:
         return []
-    
+
     texts = [t.strip() for t in texts if t and t.strip()]
-    
+
     if not texts:
         return []
-    
+
     client = get_openai_client()
     model = model or settings.openai_embed_model
 
     all_embeddings: List[List[float]] = []
 
     for i in range(0, len(texts), int(max(1, batch_size))):
-        batch = texts[i:i + batch_size]
+        batch = texts[i : i + batch_size]
 
         attempt = 0
         while True:
@@ -58,40 +55,47 @@ def embed_texts(
                 all_embeddings.extend(batch_embeddings)
                 time.sleep(0.2)
                 break
-            except (RateLimitError, APITimeoutError, APIConnectionError, APIError, Exception) as e:
+            except (
+                RateLimitError,
+                APITimeoutError,
+                APIConnectionError,
+                APIError,
+                Exception,
+            ) as e:
                 attempt += 1
                 print(f"    Retry {attempt}/{max_retries}: {type(e).__name__}: {e}")
                 if attempt >= max_retries:
-                    raise RuntimeError(f"Embedding batch failed after {max_retries} retries: {e}")
+                    raise RuntimeError(
+                        f"Embedding batch failed after {max_retries} retries: {e}"
+                    )
                 delay = base_delay_seconds * (2 ** (attempt - 1)) + (attempt * 0.5)
                 print(f"    Waiting {delay:.1f}s before retry...")
                 time.sleep(delay)
-    
+
     return all_embeddings
 
 
 def get_embedding_dimension(model: str = None) -> int:
     model = model or settings.openai_embed_model
-    
+
     dimensions = {
         "text-embedding-3-small": 1536,
         "text-embedding-3-large": 3072,
         "text-embedding-ada-002": 1536,
     }
-    
+
     return dimensions.get(model, 1536)
 
 
 def cosine_similarity(vec1: List[float], vec2: List[float]) -> float:
     if len(vec1) != len(vec2):
         raise ValueError("Vectors must have same dimension")
-    
+
     dot_product = sum(a * b for a, b in zip(vec1, vec2))
     magnitude1 = sum(a * a for a in vec1) ** 0.5
     magnitude2 = sum(b * b for b in vec2) ** 0.5
-    
+
     if magnitude1 == 0 or magnitude2 == 0:
         return 0.0
-    
-    return dot_product / (magnitude1 * magnitude2)
 
+    return dot_product / (magnitude1 * magnitude2)

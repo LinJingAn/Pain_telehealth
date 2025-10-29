@@ -11,7 +11,7 @@ def get_system_prompt(conversation_state: Dict[str, Any], language: str = "pt") 
     empathy_shown = conversation_state.get("empathy_shown", False)
     pain_type = conversation_state.get("pain_type", "unknown")
     last_question = conversation_state.get("last_question")
-    
+
     if language == "pt":
         base_prompt = """Você é um assistente de saúde empático da Pain Telehealth, especializado em ajudar pessoas com dor crônica.
 
@@ -39,7 +39,7 @@ IMPORTANTE - DETECTAR TIPO DE MENSAGEM:
   → Depois pergunte por duração: "Essa dor é recente ou já dura algum tempo?"
 
 """
-        
+
         if module == 1:
             if not empathy_shown:
                 base_prompt += """
@@ -59,7 +59,7 @@ AÇÃO:
 - Depois de entender sintomas, pergunte: "Essa dor é recente ou já dura algum tempo?"
 - Faça perguntas abertas e naturais
 """
-        
+
         elif module == 2:
             if last_question == "pain_type_clarification":
                 base_prompt += """
@@ -84,7 +84,7 @@ AÇÃO:
 - Se SIM (dor crônica): Explique o que é dor crônica, ofereça o Perfil da Dor
 - Se NÃO: Sugira consulta médica
 """
-        
+
         elif module == 3:
             base_prompt += """
 SITUAÇÃO ATUAL: Paciente tem dor crônica e está engajado.
@@ -94,7 +94,7 @@ AÇÃO:
 - Incentive o Perfil da Dor quando apropriado
 - Forneça psicoeducação e estratégias de autogestão
 """
-    
+
     else:  # English
         base_prompt = """You are an empathetic health assistant from Pain Telehealth, specialized in helping people with chronic pain.
 
@@ -122,7 +122,7 @@ IMPORTANT - DETECT MESSAGE TYPE:
   → Then ask about duration: "Is this pain recent or has it lasted a while?"
 
 """
-        
+
         if module == 1:
             if not empathy_shown:
                 base_prompt += """
@@ -133,97 +133,99 @@ ACTION:
 - If they ALREADY mentioned pain: Ask "What symptoms are you currently experiencing?"
 - Be natural and empathetic, not robotic
 """
-    
+
     return base_prompt
 
 
 def generate_ai_response(
-    user_message: str,
-    conversation_state: Dict[str, Any],
-    language: str = "pt"
+    user_message: str, conversation_state: Dict[str, Any], language: str = "pt"
 ) -> Tuple[str, Dict[str, Any]]:
-    
+
     pain_type = conversation_state.get("pain_type", "general")
     context_docs = query_clinical_knowledge(user_message, pain_type, top_k=3)
-    
+
     context_text = ""
     if context_docs:
-        context_text = "\n\n".join([
-            f"[Conhecimento Clínico {i+1}]: {doc.page_content[:300]}"
-            for i, doc in enumerate(context_docs[:2])
-        ])
-    
+        context_text = "\n\n".join(
+            [
+                f"[Conhecimento Clínico {i+1}]: {doc.page_content[:300]}"
+                for i, doc in enumerate(context_docs[:2])
+            ]
+        )
+
     system_prompt = get_system_prompt(conversation_state, language)
-    
+
     if context_text:
         system_prompt += f"\n\nCONHECIMENTO CLÍNICO DISPONÍVEL:\n{context_text}"
-    
+
     conversation_summary = build_conversation_summary(conversation_state)
     if conversation_summary:
         system_prompt += f"\n\nCONTEXTO DA CONVERSA:\n{conversation_summary}"
-    
+
     try:
         llm = get_llm()
-        
+
         messages = [
             SystemMessage(content=system_prompt),
-            HumanMessage(content=user_message)
+            HumanMessage(content=user_message),
         ]
-        
+
         response = llm.invoke(messages)
         bot_response = response.content.strip()
-        
+
         updated_state = update_state_from_response(
-            user_message,
-            bot_response,
-            conversation_state
+            user_message, bot_response, conversation_state
         )
-        
+
         return bot_response, updated_state
-    
+
     except Exception as e:
         print(f"AI response generation error: {e}")
         if language == "pt":
-            fallback = "Entendo sua preocupação. Pode me contar mais sobre sua situação?"
+            fallback = (
+                "Entendo sua preocupação. Pode me contar mais sobre sua situação?"
+            )
         else:
-            fallback = "I understand your concern. Can you tell me more about your situation?"
-        
+            fallback = (
+                "I understand your concern. Can you tell me more about your situation?"
+            )
+
         return fallback, conversation_state
 
 
 def build_conversation_summary(conversation_state: Dict[str, Any]) -> str:
     parts = []
-    
+
     if conversation_state.get("empathy_shown"):
         parts.append("- Já mostrou empatia ao paciente")
-    
+
     pain_type = conversation_state.get("pain_type")
     if pain_type and pain_type != "general":
         parts.append(f"- Tipo de dor identificado: {pain_type}")
-    
+
     last_question = conversation_state.get("last_question")
     if last_question:
         question_map = {
             "pain_type_clarification": "Perguntou se dor é nova ou antiga",
             "duration": "Perguntou sobre duração da dor",
-            "chronicity_filter": "Perguntou se interfere nas atividades"
+            "chronicity_filter": "Perguntou se interfere nas atividades",
         }
-        parts.append(f"- Última pergunta: {question_map.get(last_question, last_question)}")
-    
+        parts.append(
+            f"- Última pergunta: {question_map.get(last_question, last_question)}"
+        )
+
     chronicity = conversation_state.get("chronicity_answer")
     if chronicity:
         parts.append(f"- Status de cronicidade: {chronicity}")
-    
+
     module = conversation_state.get("module", 1)
     parts.append(f"- Módulo atual: {module}")
-    
+
     return "\n".join(parts) if parts else ""
 
 
 def update_state_from_response(
-    user_message: str,
-    bot_response: str,
-    conversation_state: Dict[str, Any]
+    user_message: str, bot_response: str, conversation_state: Dict[str, Any]
 ) -> Dict[str, Any]:
     from app.services.module_1_empathy import detect_pain_location
     from app.services.module_2_conversion import (
@@ -231,33 +233,33 @@ def update_state_from_response(
         indicates_new_pain,
         indicates_ongoing_pain,
         said_yes,
-        said_no
+        said_no,
     )
-    
+
     updated_state = conversation_state.copy()
-    
+
     if not updated_state.get("pain_type"):
         pain_location = detect_pain_location(user_message)
         if pain_location:
             updated_state["pain_type"] = pain_location
-    
+
     if not updated_state.get("empathy_shown"):
         updated_state["empathy_shown"] = True
-    
+
     current_module = updated_state.get("module", 1)
     last_question = updated_state.get("last_question")
-    
+
     if current_module == 1 and not last_question:
         updated_state["last_question"] = "pain_type_clarification"
         updated_state["module"] = 2
-    
+
     elif current_module == 2:
         if last_question == "pain_type_clarification":
             if indicates_new_pain(user_message):
                 updated_state["chronicity_answer"] = "acute"
             elif indicates_ongoing_pain(user_message):
                 updated_state["last_question"] = "duration"
-        
+
         elif last_question == "duration":
             duration = extract_duration_months(user_message)
             if duration and duration >= 3:
@@ -265,26 +267,25 @@ def update_state_from_response(
                 updated_state["chronicity_asked"] = True
             elif duration and duration < 3:
                 updated_state["chronicity_answer"] = "acute"
-        
+
         elif last_question == "chronicity_filter":
             if said_no(user_message):
                 updated_state["chronicity_answer"] = "no"
             elif said_yes(user_message):
                 updated_state["chronicity_answer"] = "yes"
                 updated_state["module"] = 3
-    
+
     return updated_state
 
 
 def detect_action_from_state(conversation_state: Dict[str, Any]) -> Optional[str]:
     chronicity = conversation_state.get("chronicity_answer")
-    
+
     if chronicity == "yes":
         return "open_pain_profile"
     elif chronicity == "acute":
         return "acute_referral"
     elif chronicity == "no":
         return "show_acute_tips"
-    
-    return None
 
+    return None
