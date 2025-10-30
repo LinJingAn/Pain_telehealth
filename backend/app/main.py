@@ -15,9 +15,9 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.api.routes_auth import router as auth_router
-from app.api.routes_chat import router as chat_router
-from app.api.routes_assessment import router as assessment_router
+from app.api.auth import router as auth_router
+from app.api.chat import router as chat_router
+from app.api.assessment import router as assessment_router
 
 
 # ============================================================================

@@ -1,114 +1,35 @@
-import re
 from typing import Dict, Any, Optional, Tuple
 
 
 def detect_pain_intent(text: str) -> bool:
+    """Detect if user message mentions pain-related keywords"""
     text_lower = text.lower()
-
-    pt_pain = [
-        "dor",
-        "doendo",
-        "dolorido",
-        "dolorida",
-        "machuca",
-        "machucado",
-        "sofrendo",
-        "sofrer",
-        "incomoda",
-        "incomodando",
-        "latejando",
-        "queimando",
-        "ardendo",
-        "pulsando",
-        "não aguento",
-        "não suporto",
-        "insuportável",
-        "remédio",
-        "medicamento",
-        "analgésico",
+    
+    pain_keywords = [
+        # Portuguese
+        "dor", "doendo", "dolorido", "dolorida", "machuca", "machucado",
+        "sofrendo", "sofrer", "incomoda", "incomodando", "latejando",
+        "queimando", "ardendo", "pulsando", "não aguento", "não suporto",
+        "insuportável", "remédio", "medicamento", "analgésico",
+        # English
+        "pain", "hurt", "hurting", "ache", "aching", "sore", "suffering",
+        "discomfort", "uncomfortable", "throbbing", "burning", "sharp",
+        "pulsing", "can't stand", "unbearable", "terrible", "medicine",
+        "medication", "painkiller",
     ]
-
-    en_pain = [
-        "pain",
-        "hurt",
-        "hurting",
-        "ache",
-        "aching",
-        "sore",
-        "suffering",
-        "discomfort",
-        "uncomfortable",
-        "throbbing",
-        "burning",
-        "sharp",
-        "pulsing",
-        "can't stand",
-        "unbearable",
-        "terrible",
-        "medicine",
-        "medication",
-        "painkiller",
-    ]
-
-    all_keywords = pt_pain + en_pain
-
-    return any(keyword in text_lower for keyword in all_keywords)
+    
+    return any(keyword in text_lower for keyword in pain_keywords)
 
 
 def detect_pain_location(text: str) -> Optional[str]:
+    """Detect body location mentioned in user message"""
     text_lower = text.lower()
 
     locations = {
-        "head": [
-            "cabeça",
-            "head",
-            "crânio",
-            "testa",
-            "enxaqueca",
-            "migraine",
-            "têmpora",
-            "temple",
-            "nuca",
-            "neck",
-        ],
-        "back": [
-            "costas",
-            "back",
-            "coluna",
-            "spine",
-            "lombar",
-            "lumbar",
-            "cervical",
-            "torácica",
-            "thoracic",
-            "ombro",
-            "shoulder",
-        ],
-        "abdomen": [
-            "barriga",
-            "abdômen",
-            "abdomen",
-            "estômago",
-            "stomach",
-            "intestino",
-            "intestine",
-            "ventre",
-            "belly",
-        ],
-        "joints": [
-            "joelho",
-            "knee",
-            "cotovelo",
-            "elbow",
-            "articulação",
-            "joint",
-            "pulso",
-            "wrist",
-            "tornozelo",
-            "ankle",
-            "quadril",
-            "hip",
-        ],
+        "head": ["cabeça", "head", "crânio", "testa", "enxaqueca", "migraine", "têmpora", "temple", "nuca", "neck"],
+        "back": ["costas", "back", "coluna", "spine", "lombar", "lumbar", "cervical", "torácica", "thoracic", "ombro", "shoulder"],
+        "abdomen": ["barriga", "abdômen", "abdomen", "estômago", "stomach", "intestino", "intestine", "ventre", "belly"],
+        "joints": ["joelho", "knee", "cotovelo", "elbow", "articulação", "joint", "pulso", "wrist", "tornozelo", "ankle", "quadril", "hip"],
     }
 
     for location, keywords in locations.items():
@@ -119,6 +40,7 @@ def detect_pain_location(text: str) -> Optional[str]:
 
 
 def detect_pain_quality(text: str) -> list[str]:
+    """Detect pain quality descriptors (sharp, burning, etc.)"""
     text_lower = text.lower()
 
     qualities = {
@@ -129,40 +51,35 @@ def detect_pain_quality(text: str) -> list[str]:
         "radiating": ["irradia", "radiating", "espalha", "spreading"],
     }
 
-    detected = []
-    for quality, keywords in qualities.items():
-        if any(keyword in text_lower for keyword in keywords):
-            detected.append(quality)
-
-    return detected
+    return [quality for quality, keywords in qualities.items() if any(kw in text_lower for kw in keywords)]
 
 
 def get_empathy_response(language: str = "pt") -> str:
-    responses = {
+    """Generate empathetic response to pain mention"""
+    return {
         "pt": "Entendo. Sinto muito que você esteja com dor. Vou te ajudar agora.",
         "en": "I understand. I'm sorry that you're in pain. Let me help you now.",
-    }
-
-    return responses.get(language, responses["pt"])
+    }.get(language, "Entendo. Sinto muito que você esteja com dor. Vou te ajudar agora.")
 
 
 def get_location_question(language: str = "pt") -> str:
-    questions = {
+    """Ask about pain location"""
+    return {
         "pt": "Onde exatamente você sente a dor?",
         "en": "Where exactly do you feel the pain?",
-    }
-    return questions.get(language, questions["pt"])
+    }.get(language, "Onde exatamente você sente a dor?")
 
 
 def get_quality_question(language: str = "pt") -> str:
-    questions = {
+    """Ask about pain quality/characteristics"""
+    return {
         "pt": "Como você descreveria essa dor — é aguda, em pressão, queimando ou pesada?",
         "en": "How would you describe this pain — is it sharp, pressing, burning, or heavy?",
-    }
-    return questions.get(language, questions["pt"])
+    }.get(language, "Como você descreveria essa dor — é aguda, em pressão, queimando ou pesada?")
 
 
 def get_associated_symptoms_question(pain_type: str, language: str = "pt") -> str:
+    """Ask about associated symptoms based on pain location"""
     questions = {
         "head": {
             "pt": "Você também sente náusea, tontura ou sensibilidade à luz?",
@@ -181,15 +98,11 @@ def get_associated_symptoms_question(pain_type: str, language: str = "pt") -> st
             "en": "Do you feel other symptoms along with the pain?",
         },
     }
-
-    return questions.get(pain_type, questions["general"]).get(
-        language, questions[pain_type]["pt"]
-    )
+    return questions.get(pain_type, questions["general"]).get(language, questions.get(pain_type, questions["general"])["pt"])
 
 
-def get_helpful_response(
-    pain_type: str, pain_qualities: list[str], language: str = "pt"
-) -> str:
+def get_helpful_response(pain_type: str, pain_qualities: list[str], language: str = "pt") -> str:
+    """Generate helpful response based on pain type (NOT USED - kept for compatibility)"""
     responses = {
         "head": {
             "pt": "Parece ser uma dor de cabeça tensional. Tente relaxar o pescoço e os ombros, mantenha-se hidratado e descanse um pouco.",
@@ -212,31 +125,29 @@ def get_helpful_response(
             "en": "The pain you're feeling can have different origins. Let's better understand your situation so I can help you appropriately.",
         },
     }
-
-    return responses.get(pain_type, responses["general"]).get(
-        language, responses[pain_type]["pt"]
-    )
+    return responses.get(pain_type, responses["general"]).get(language, responses.get(pain_type, responses["general"])["pt"])
 
 
 def get_pain_type_clarification_question(language: str = "pt") -> str:
-    questions = {
+    """Ask if pain is new or ongoing"""
+    return {
         "pt": "Essa dor é nova ou você já convive com ela há algum tempo?",
         "en": "Is this pain new or have you been living with it for some time?",
-    }
-    return questions.get(language, questions["pt"])
+    }.get(language, "Essa dor é nova ou você já convive com ela há algum tempo?")
 
 
 def get_duration_question(language: str = "pt") -> str:
-    questions = {
+    """Ask about pain duration"""
+    return {
         "pt": "Há quanto tempo você sente essa dor?",
         "en": "How long have you been experiencing this pain?",
-    }
-    return questions.get(language, questions["pt"])
+    }.get(language, "Há quanto tempo você sente essa dor?")
 
 
 def process_module_1(
     user_message: str, conversation_state: Dict[str, Any], language: str = "pt"
 ) -> Tuple[str, Dict[str, Any]]:
+    """Process Module 1: Initial empathy and pain detection (NOT USED - AI handles this now)"""
     has_pain = detect_pain_intent(user_message)
 
     if not has_pain:
@@ -247,21 +158,15 @@ def process_module_1(
         return greeting.get(language, greeting["pt"]), conversation_state
 
     response_parts = []
-
     if not conversation_state.get("empathy_shown"):
         response_parts.append(get_empathy_response(language))
         conversation_state["empathy_shown"] = True
 
     pain_location = detect_pain_location(user_message)
-    pain_qualities = detect_pain_quality(user_message)
-
     conversation_state["pain_type"] = pain_location
 
     pain_type_q = get_pain_type_clarification_question(language)
     response_parts.append(pain_type_q)
-
     conversation_state["last_question"] = "pain_type_clarification"
 
-    final_response = "\n\n".join(response_parts)
-
-    return final_response, conversation_state
+    return "\n\n".join(response_parts), conversation_state

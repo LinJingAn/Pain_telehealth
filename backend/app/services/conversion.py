@@ -3,11 +3,13 @@ from typing import Dict, Any, Optional, Tuple
 
 
 def extract_duration_months(text: str) -> Optional[int]:
+    """Extract pain duration in months from user message"""
     if not text:
         return None
 
     text_lower = text.lower()
 
+    # Check for numeric months/years
     match = re.search(r"\b(\d+)\s*(month|months|mes|meses)\b", text_lower, re.I)
     if match:
         return int(match.group(1))
@@ -16,29 +18,12 @@ def extract_duration_months(text: str) -> Optional[int]:
     if match:
         return int(match.group(1)) * 12
 
+    # Check for word numbers
     word_numbers = {
-        "one": 1,
-        "two": 2,
-        "three": 3,
-        "four": 4,
-        "five": 5,
-        "six": 6,
-        "seven": 7,
-        "eight": 8,
-        "nine": 9,
-        "ten": 10,
-        "twelve": 12,
-        "um": 1,
-        "dois": 2,
-        "três": 3,
-        "quatro": 4,
-        "cinco": 5,
-        "seis": 6,
-        "sete": 7,
-        "oito": 8,
-        "nove": 9,
-        "dez": 10,
-        "doze": 12,
+        "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+        "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12,
+        "um": 1, "dois": 2, "três": 3, "quatro": 4, "cinco": 5, "seis": 6,
+        "sete": 7, "oito": 8, "nove": 9, "dez": 10, "doze": 12,
     }
 
     for word, num in word_numbers.items():
@@ -51,147 +36,84 @@ def extract_duration_months(text: str) -> Optional[int]:
 
 
 def is_chronic_duration(duration_months: Optional[int]) -> bool:
+    """Check if duration qualifies as chronic (>= 3 months)"""
     return duration_months is not None and duration_months >= 3
 
 
 def indicates_new_pain(text: str) -> bool:
+    """Check if user indicates pain is new/recent"""
     if not text:
         return False
 
-    text_lower = text.lower().strip()
-
     new_keywords = [
-        "nova",
-        "novo",
-        "new",
-        "recente",
-        "recent",
-        "recém",
-        "começou",
-        "started",
-        "surgiu",
-        "apareceu",
-        "desde ontem",
-        "yesterday",
-        "hoje",
-        "today",
-        "alguns dias",
-        "few days",
-        "dias atrás",
-        "days ago",
-        "semana passada",
-        "last week",
-        "essa semana",
-        "this week",
+        "nova", "novo", "new", "recente", "recent", "recém", "começou", "started",
+        "surgiu", "apareceu", "desde ontem", "yesterday", "hoje", "today",
+        "alguns dias", "few days", "dias atrás", "days ago", "semana passada",
+        "last week", "essa semana", "this week",
     ]
-
-    return any(keyword in text_lower for keyword in new_keywords)
+    return any(keyword in text.lower() for keyword in new_keywords)
 
 
 def indicates_ongoing_pain(text: str) -> bool:
+    """Check if user indicates pain is ongoing/chronic"""
     if not text:
         return False
 
-    text_lower = text.lower().strip()
-
     ongoing_keywords = [
-        "algum tempo",
-        "tempo",
-        "while",
-        "faz tempo",
-        "long",
-        "sempre",
-        "sempre tenho",
-        "always",
-        "crônica",
-        "crônico",
-        "chronic",
-        "persiste",
-        "persistente",
-        "persistent",
-        "convivo",
-        "vivo com",
-        "living with",
-        "já",
-        "há",
-        "meses",
-        "months",
-        "anos",
-        "years",
+        "algum tempo", "tempo", "while", "faz tempo", "long", "sempre", "sempre tenho",
+        "always", "crônica", "crônico", "chronic", "persiste", "persistente", "persistent",
+        "convivo", "vivo com", "living with", "já", "há", "meses", "months", "anos", "years",
     ]
-
-    return any(keyword in text_lower for keyword in ongoing_keywords)
+    return any(keyword in text.lower() for keyword in ongoing_keywords)
 
 
 def said_yes(text: str) -> bool:
+    """Detect affirmative response"""
     if not text:
         return False
 
     text_lower = text.lower().strip()
-
+    
     if text_lower in ["sim", "yes", "yeah", "yep", "yup", "ok", "okay", "s", "y"]:
         return True
 
     affirmative_keywords = [
-        "sim",
-        "yes",
-        "claro",
-        "certamente",
-        "com certeza",
-        "definitivamente",
-        "definitely",
-        "absolutely",
-        "sure",
-        "interfere",
-        "atrapalha",
-        "impede",
+        "sim", "yes", "claro", "certamente", "com certeza", "definitivamente",
+        "definitely", "absolutely", "sure", "interfere", "atrapalha", "impede",
     ]
-
     return any(keyword in text_lower for keyword in affirmative_keywords)
 
 
 def said_no(text: str) -> bool:
+    """Detect negative response"""
     if not text:
         return False
 
     text_lower = text.lower().strip()
-
+    
     if text_lower in ["não", "nao", "no", "nope", "nah", "n"]:
         return True
 
-    if (
-        text_lower.startswith("não")
-        or text_lower.startswith("nao")
-        or text_lower.startswith("no ")
-    ):
+    if text_lower.startswith(("não", "nao", "no ")):
         return True
 
     negative_keywords = [
-        "não",
-        "nao",
-        "no",
-        "nope",
-        "negativo",
-        "negative",
-        "não interfere",
-        "não atrapalha",
-        "doesn't interfere",
-        "nao interfere",
-        "nao atrapalha",
+        "não", "nao", "no", "nope", "negativo", "negative", "não interfere",
+        "não atrapalha", "doesn't interfere", "nao interfere", "nao atrapalha",
     ]
-
     return any(keyword in text_lower for keyword in negative_keywords)
 
 
 def get_chronicity_filter_question(language: str = "pt") -> str:
-    questions = {
+    """Ask if pain interferes with daily activities"""
+    return {
         "pt": "Essa dor dura há mais de 3 meses e atrapalha suas atividades diárias? Responda SIM ou NÃO.",
         "en": "Has this pain lasted for more than 3 months and interfered with your daily activities? Answer YES or NO.",
-    }
-    return questions.get(language, questions["pt"])
+    }.get(language, "Essa dor dura há mais de 3 meses e atrapalha suas atividades diárias? Responda SIM ou NÃO.")
 
 
 def get_chronic_confirmation_response(language: str = "pt") -> str:
+    """Generate response confirming chronic pain and offering Pain Profile"""
     responses = {
         "pt": (
             "Entendo. Dor que persiste por mais de 3 meses e interfere nas suas atividades é considerada crônica.\n\n"
@@ -209,7 +131,8 @@ def get_chronic_confirmation_response(language: str = "pt") -> str:
     return responses.get(language, responses["pt"])
 
 
-def get_acute_pain_referral(pain_type: str, language: str = "pt") -> str:
+def get_acute_pain_referral(language: str = "pt") -> str:
+    """Generate response for acute pain with doctor referral"""
     responses = {
         "pt": (
             "Entendo. Como essa dor é recente, o ideal é consultar um médico para avaliar a causa e receber o tratamento adequado.\n\n"
@@ -224,12 +147,12 @@ def get_acute_pain_referral(pain_type: str, language: str = "pt") -> str:
             "I hope you feel better soon! If the pain worsens or other symptoms appear, seek urgent medical care."
         ),
     }
-
     return responses.get(language, responses["pt"])
 
 
 def get_acute_guidance_response(language: str = "pt") -> str:
-    responses = {
+    """Generate response for non-interfering pain"""
+    return {
         "pt": (
             "Ok, parece que sua dor é mais recente — provavelmente aguda.\n\n"
             "Nesse caso, uma consulta médica deve ajudar a resolver o problema mais rapidamente. "
@@ -242,48 +165,41 @@ def get_acute_guidance_response(language: str = "pt") -> str:
             "Meanwhile, some tips can help: rest the affected area, avoid excessive strain, and apply compresses (hot or cold, depending on the type of pain).\n\n"
             "Would you like me to show you some guidance that can help while you schedule an appointment?"
         ),
-    }
-    return responses.get(language, responses["pt"])
+    }.get(language, "Ok, parece que sua dor é mais recente — provavelmente aguda.")
 
 
 def get_duration_acknowledgment(duration_months: int, language: str = "pt") -> str:
+    """Acknowledge duration mentioned by user"""
     if duration_months >= 3:
-        responses = {
+        return {
             "pt": f"Entendo. {duration_months} {'mes' if duration_months == 1 else 'meses'} é um tempo significativo.",
             "en": f"I understand. {duration_months} {'month' if duration_months == 1 else 'months'} is a significant time.",
-        }
+        }.get(language, f"Entendo. {duration_months} meses é um tempo significativo.")
     else:
-        responses = {
+        return {
             "pt": f"Entendo. {duration_months} {'mes' if duration_months == 1 else 'meses'} é relativamente recente.",
             "en": f"I understand. {duration_months} {'month' if duration_months == 1 else 'months'} is relatively recent.",
-        }
-
-    return responses.get(language, responses["pt"])
+        }.get(language, f"Entendo. {duration_months} meses é relativamente recente.")
 
 
 def process_module_2(
     user_message: str, conversation_state: Dict[str, Any], language: str = "pt"
 ) -> Tuple[str, Dict[str, Any], Optional[str]]:
+    """Process Module 2: Chronicity assessment logic"""
     response_parts = []
     action = None
 
     if conversation_state.get("last_question") == "pain_type_clarification":
-
         if indicates_new_pain(user_message):
             conversation_state["chronicity_answer"] = "acute"
-            pain_type = conversation_state.get("pain_type", "general")
-
-            response = get_acute_pain_referral(pain_type, language)
+            response = get_acute_pain_referral(language)
             action = "acute_referral"
-
             return response, conversation_state, action
 
         elif indicates_ongoing_pain(user_message):
-            from app.services.module_1_empathy import get_duration_question
-
+            from app.services.empathy import get_duration_question
             response = get_duration_question(language)
             conversation_state["last_question"] = "duration"
-
             return response, conversation_state, None
 
     if conversation_state.get("chronicity_asked"):

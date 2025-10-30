@@ -34,20 +34,20 @@ class CompletePainAssessment:
 
         if language == "pt":
             initial_message = """
-Olá! Vou ajudá-lo a entender melhor seu perfil de dor.
+                Olá! Vou ajudá-lo a entender melhor seu perfil de dor.
 
-Para começar, gostaria de saber: **quais são suas principais queixas de dor?**
+                Para começar, gostaria de saber: **quais são suas principais queixas de dor?**
 
-Pode me contar onde dói, há quanto tempo, e como isso afeta seu dia a dia.
-"""
+                Pode me contar onde dói, há quanto tempo, e como isso afeta seu dia a dia.
+                """
         else:
             initial_message = """
-Hello! I'll help you better understand your pain profile.
+                Hello! I'll help you better understand your pain profile.
 
-To start, I'd like to know: **what are your main pain complaints?**
+                To start, I'd like to know: **what are your main pain complaints?**
 
-Tell me where it hurts, how long you've had it, and how it affects your daily life.
-"""
+                Tell me where it hurts, how long you've had it, and how it affects your daily life.
+                """
 
         return {
             "message": initial_message.strip(),
@@ -108,16 +108,16 @@ Tell me where it hurts, how long you've had it, and how it affects your daily li
         if not top_categories or top_categories[0][1] == 0:
             if language == "pt":
                 message = """
-Obrigado por compartilhar. Para entender melhor, pode me dizer:
+                    Obrigado por compartilhar. Para entender melhor, pode me dizer:
 
-**Onde exatamente é a dor?** (por exemplo: costas, cabeça, pernas, etc.)
-"""
+                    **Onde exatamente é a dor?** (por exemplo: costas, cabeça, pernas, etc.)
+                    """
             else:
                 message = """
-Thank you for sharing. To better understand, can you tell me:
+                    Thank you for sharing. To better understand, can you tell me:
 
-**Where exactly is the pain?** (e.g., back, head, legs, etc.)
-"""
+                    **Where exactly is the pain?** (e.g., back, head, legs, etc.)
+                    """
 
             return {
                 "message": message.strip(),
@@ -160,32 +160,32 @@ Thank you for sharing. To better understand, can you tell me:
 
             if language == "pt":
                 message = f"""
-⚠️ **ATENÇÃO: AVALIAÇÃO MÉDICA NECESSÁRIA**
+                    ⚠️ **ATENÇÃO: AVALIAÇÃO MÉDICA NECESSÁRIA**
 
-Você mencionou sintomas que requerem atenção médica IMEDIATA:
+                    Você mencionou sintomas que requerem atenção médica IMEDIATA:
 
-{chr(10).join(['- ' + flag['flag'] for flag in dt_red_flags])}
+                    {chr(10).join(['- ' + flag['flag'] for flag in dt_red_flags])}
 
-**Por favor, procure atendimento médico o mais breve possível.**
+                    **Por favor, procure atendimento médico o mais breve possível.**
 
-Estes sinais podem indicar condições que precisam de avaliação e tratamento urgente. Não ignore estes sintomas.
+                    Estes sinais podem indicar condições que precisam de avaliação e tratamento urgente. Não ignore estes sintomas.
 
-Deseja que eu continue com o perfil de dor para informação complementar?
-"""
+                    Deseja que eu continue com o perfil de dor para informação complementar?
+                    """
             else:
                 message = f"""
-⚠️ **ATTENTION: MEDICAL EVALUATION REQUIRED**
+                    ⚠️ **ATTENTION: MEDICAL EVALUATION REQUIRED**
 
-You mentioned symptoms that require IMMEDIATE medical attention:
+                    You mentioned symptoms that require IMMEDIATE medical attention:
 
-{chr(10).join(['- ' + flag['flag'] for flag in dt_red_flags])}
+                    {chr(10).join(['- ' + flag['flag'] for flag in dt_red_flags])}
 
-**Please seek medical care as soon as possible.**
+                    **Please seek medical care as soon as possible.**
 
-These signs may indicate conditions that need urgent evaluation and treatment. Do not ignore these symptoms.
+                    These signs may indicate conditions that need urgent evaluation and treatment. Do not ignore these symptoms.
 
-Would you like me to continue with the pain profile for additional information?
-"""
+                    Would you like me to continue with the pain profile for additional information?
+                    """
 
             return {
                 "message": message.strip(),
@@ -373,22 +373,22 @@ Would you like me to continue with the pain profile for additional information?
 
         if language == "pt":
             message = """
-✅ **SEU PERFIL DE DOR FOI GERADO!**
+                ✅ **SEU PERFIL DE DOR FOI GERADO!**
 
-Aqui está um resumo do seu perfil:
+                Aqui está um resumo do seu perfil:
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-"""
+                """
         else:
             message = """
-✅ **YOUR PAIN PROFILE HAS BEEN GENERATED!**
+                ✅ **YOUR PAIN PROFILE HAS BEEN GENERATED!**
 
-Here is a summary of your profile:
+                Here is a summary of your profile:
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-"""
+                """
 
         sec1 = sections.get("section_1_pain_pattern", {})
         message += f"**{sec1.get('title', '')}**\n"
@@ -417,52 +417,52 @@ Here is a summary of your profile:
 
         if language == "pt":
             message += """
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-📊 **Próximos Passos:**
-1. Revisar o perfil completo (disponível para download)
-2. Explorar as estratégias de tratamento recomendadas
-3. Começar com uma ou duas ferramentas de auto-gerenciamento
-4. Acompanhar seu progresso
+                📊 **Próximos Passos:**
+                1. Revisar o perfil completo (disponível para download)
+                2. Explorar as estratégias de tratamento recomendadas
+                3. Começar com uma ou duas ferramentas de auto-gerenciamento
+                4. Acompanhar seu progresso
 
-Gostaria de saber mais sobre alguma estratégia específica?
-"""
+                Gostaria de saber mais sobre alguma estratégia específica?
+                """
         else:
             message += """
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-📊 **Next Steps:**
-1. Review the complete profile (available for download)
-2. Explore the recommended treatment strategies
-3. Start with one or two self-management tools
-4. Track your progress
+                📊 **Next Steps:**
+                1. Review the complete profile (available for download)
+                2. Explore the recommended treatment strategies
+                3. Start with one or two self-management tools
+                4. Track your progress
 
-Would you like to know more about any specific strategy?
-"""
+                Would you like to know more about any specific strategy?
+                """
 
         return message.strip()
 
     def _handle_followup(self, user_message: str, language: str) -> Dict[str, Any]:
         if language == "pt":
             message = """
-Para obter informações detalhadas sobre as estratégias de tratamento, recomendo:
+                Para obter informações detalhadas sobre as estratégias de tratamento, recomendo:
 
-1. **Baixar seu perfil completo** com todas as recomendações
-2. **Consultar um profissional de saúde** para discutir o plano
-3. **Começar gradualmente** com uma estratégia por vez
+                1. **Baixar seu perfil completo** com todas as recomendações
+                2. **Consultar um profissional de saúde** para discutir o plano
+                3. **Começar gradualmente** com uma estratégia por vez
 
-Posso ajudá-lo com mais alguma coisa sobre seu perfil de dor?
-"""
+                Posso ajudá-lo com mais alguma coisa sobre seu perfil de dor?
+                """
         else:
             message = """
-For detailed information about treatment strategies, I recommend:
+                For detailed information about treatment strategies, I recommend:
 
-1. **Download your complete profile** with all recommendations
-2. **Consult a healthcare professional** to discuss the plan
-3. **Start gradually** with one strategy at a time
+                1. **Download your complete profile** with all recommendations
+                2. **Consult a healthcare professional** to discuss the plan
+                3. **Start gradually** with one strategy at a time
 
-Can I help you with anything else about your pain profile?
-"""
+                Can I help you with anything else about your pain profile?
+                """
 
         return {
             "message": message.strip(),

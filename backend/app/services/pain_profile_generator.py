@@ -329,56 +329,56 @@ The pattern suggests a predominantly **{mechanism_name}** mechanism.
 
             if has_critical_flags or has_red_flags:
                 content = """
-⚠️ **ATENÇÃO MÉDICA NECESSÁRIA**
+                    ⚠️ **ATENÇÃO MÉDICA NECESSÁRIA**
 
-Identificamos sinais que requerem avaliação médica profissional. Por favor, consulte um profissional de saúde o mais breve possível para:
-- Avaliação clínica completa
-- Exames complementares se necessário
-- Orientação terapêutica especializada
+                    Identificamos sinais que requerem avaliação médica profissional. Por favor, consulte um profissional de saúde o mais breve possível para:
+                    - Avaliação clínica completa
+                    - Exames complementares se necessário
+                    - Orientação terapêutica especializada
 
-**Este perfil é informativo e NÃO substitui uma consulta médica.**
-"""
+                    **Este perfil é informativo e NÃO substitui uma consulta médica.**
+                    """
             else:
                 content = """
-📋 **Aviso Importante**
+                    📋 **Aviso Importante**
 
-Este é um perfil informativo baseado nas suas respostas e **não constitui um diagnóstico médico**.
+                    Este é um perfil informativo baseado nas suas respostas e **não constitui um diagnóstico médico**.
 
-Por favor, consulte um profissional de saúde qualificado para:
-- Avaliação clínica completa
-- Diagnóstico definitivo
-- Plano de tratamento personalizado
+                    Por favor, consulte um profissional de saúde qualificado para:
+                    - Avaliação clínica completa
+                    - Diagnóstico definitivo
+                    - Plano de tratamento personalizado
 
-As estratégias de auto-gerenciamento sugeridas são complementares e devem ser discutidas com seu médico ou fisioterapeuta.
-"""
+                    As estratégias de auto-gerenciamento sugeridas são complementares e devem ser discutidas com seu médico ou fisioterapeuta.
+                    """
 
         else:
             title = "5. Important Caution"
 
             if has_critical_flags or has_red_flags:
                 content = """
-⚠️ **MEDICAL ATTENTION REQUIRED**
+                    ⚠️ **MEDICAL ATTENTION REQUIRED**
 
-We have identified signs that require professional medical evaluation. Please consult a healthcare professional as soon as possible for:
-- Complete clinical evaluation
-- Complementary tests if necessary
-- Specialized therapeutic guidance
+                    We have identified signs that require professional medical evaluation. Please consult a healthcare professional as soon as possible for:
+                    - Complete clinical evaluation
+                    - Complementary tests if necessary
+                    - Specialized therapeutic guidance
 
-**This profile is informational and does NOT replace a medical consultation.**
-"""
+                    **This profile is informational and does NOT replace a medical consultation.**
+                    """
             else:
                 content = """
-📋 **Important Notice**
+                    📋 **Important Notice**
 
-This is an informational profile based on your answers and **does not constitute a medical diagnosis**.
+                    This is an informational profile based on your answers and **does not constitute a medical diagnosis**.
 
-Please consult a qualified healthcare professional for:
-- Complete clinical evaluation
-- Definitive diagnosis
-- Personalized treatment plan
+                    Please consult a qualified healthcare professional for:
+                    - Complete clinical evaluation
+                    - Definitive diagnosis
+                    - Personalized treatment plan
 
-The suggested self-management strategies are complementary and should be discussed with your doctor or physiotherapist.
-"""
+                    The suggested self-management strategies are complementary and should be discussed with your doctor or physiotherapist.
+                    """
 
         return {
             "title": title,

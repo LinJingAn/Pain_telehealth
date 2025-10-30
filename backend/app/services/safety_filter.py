@@ -2,34 +2,6 @@ import re
 from typing import Dict, Any
 from app.core.config import settings
 
-
-UNSAFE_KEYWORDS = [
-    "cura milagrosa",
-    "miracle cure",
-    "cura garantida",
-    "guaranteed cure",
-    "100% eficaz",
-    "100% effective",
-    "tomar",
-    "tome",
-    "pílula",
-    "pill",
-    "comprimido",
-    "medicamento específico",
-    "prescrever",
-    "prescribe",
-    "receitar",
-    "remédio caseiro milagroso",
-    "miracle home remedy",
-    "tratamento alternativo garantido",
-    "você tem",
-    "you have",
-    "diagnóstico",
-    "diagnosis",
-    "está diagnosticado",
-    "you are diagnosed",
-]
-
 RED_FLAG_KEYWORDS = [
     "sangue nas fezes",
     "blood in stool",
