@@ -208,10 +208,23 @@ def update_conversation_state(session_id: int, state: Dict[str, Any]) -> bool:
 
 
 def delete_session(session_id: int) -> bool:
+    """Clear session conversation history and state, but keep the session alive"""
     with get_db_cursor() as cur:
+        # Clear all messages for this session
         cur.execute(
             """
-            DELETE FROM chat_sessions
+            DELETE FROM chat_messages
+            WHERE session_id = %s
+        """,
+            (session_id,),
+        )
+        
+        # Reset conversation state to empty
+        cur.execute(
+            """
+            UPDATE chat_sessions
+            SET conversation_state = '{}'::jsonb,
+                updated_at = NOW()
             WHERE id = %s
         """,
             (session_id,),
@@ -249,7 +262,14 @@ def get_conversation_history(session_id: int, limit: int = 10) -> List[Dict[str,
         )
 
         messages = cur.fetchall()
-        return [dict(msg) for msg in reversed(messages)]
+        # Convert datetime objects to strings for JSON serialization
+        result = []
+        for msg in reversed(messages):
+            msg_dict = dict(msg)
+            if msg_dict.get("created_at"):
+                msg_dict["created_at"] = msg_dict["created_at"].isoformat()
+            result.append(msg_dict)
+        return result
 
 
 def check_database_connection() -> bool:

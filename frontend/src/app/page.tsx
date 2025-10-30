@@ -20,10 +20,16 @@ import ConfirmModal from "../components/ConfirmModal";
 import "../styles/chat.css";
 import OTPInput from "../components/OTPInput";
 
+interface QuickReply {
+  id: string;
+  text: string;
+}
+
 interface ChatMessageType {
   sender: "user" | "bot";
   text: string;
   timestamp: Date;
+  quickReplies?: QuickReply[];
 }
 
 interface UserMemory {
@@ -225,7 +231,7 @@ export default function Home() {
     return;
   }, []);
 
-  const typeEffect = useCallback((fullText: string) => {
+  const typeEffect = useCallback((fullText: string, quickReplies: QuickReply[] | null = null) => {
     return new Promise<void>((resolve) => {
       const words = fullText.split(" ");
       let wordIndex = 0;
@@ -253,7 +259,7 @@ export default function Home() {
               if (!botReplyAddedRef.current) {
                 setChatLog((prevLog) => [
                   ...prevLog,
-                  { sender: "bot", text: fullText, timestamp: new Date() },
+                  { sender: "bot", text: fullText, timestamp: new Date(), quickReplies: quickReplies || undefined },
                 ]);
                 botReplyAddedRef.current = true;
               }
@@ -444,10 +450,20 @@ export default function Home() {
     if ((!message.trim() && !selectedFile) || loading) return;
 
     const userMessage = message.trim();
-    setChatLog((prev) => [
-      ...prev,
-      { sender: "user", text: userMessage, timestamp: new Date() },
-    ]);
+    
+    // Clear quick replies from the last bot message, then add user message
+    setChatLog((prev) => {
+      const updated = [...prev];
+      // Find last bot message and remove its quick replies
+      for (let i = updated.length - 1; i >= 0; i--) {
+        if (updated[i].sender === "bot") {
+          updated[i] = { ...updated[i], quickReplies: undefined };
+          break;
+        }
+      }
+      // Add user message
+      return [...updated, { sender: "user", text: userMessage, timestamp: new Date() }];
+    });
     setMessage("");
 
     setLoading(true);
@@ -461,11 +477,12 @@ export default function Home() {
 
       const res = await sendMessageToBackend(sessionId, userMessage);
       const replyText = res.bot_response || "No response from backend.";
+      const quickReplies = res.quick_replies || null;
 
       if (res.conversation_state) {
       }
 
-      if (!signal.aborted) await typeEffect(replyText);
+      if (!signal.aborted) await typeEffect(replyText, quickReplies);
     } catch (err: any) {
       setChatLog((prev) => [
         ...prev,
@@ -477,6 +494,47 @@ export default function Home() {
       abortControllerRef.current = null;
     }
   }, [message, loading, sessionId, typeEffect]);
+
+  const handleQuickReply = useCallback(async (replyText: string) => {
+    if (loading || !sessionId) return;
+
+    // Clear quick replies from the last bot message
+    setChatLog((prev) => {
+      const updated = [...prev];
+      // Find last bot message and remove its quick replies
+      for (let i = updated.length - 1; i >= 0; i--) {
+        if (updated[i].sender === "bot") {
+          updated[i] = { ...updated[i], quickReplies: undefined };
+          break;
+        }
+      }
+      // Add user message
+      return [...updated, { sender: "user", text: replyText, timestamp: new Date() }];
+    });
+
+    setLoading(true);
+    setBotTypingText("");
+    botReplyAddedRef.current = false;
+    abortControllerRef.current = new AbortController();
+    const signal = abortControllerRef.current.signal;
+
+    try {
+      const res = await sendMessageToBackend(sessionId, replyText);
+      const botReply = res.bot_response || "No response from backend.";
+      const quickReplies = res.quick_replies || null;
+
+      if (!signal.aborted) await typeEffect(botReply, quickReplies);
+    } catch (err: any) {
+      setChatLog((prev) => [
+        ...prev,
+        { sender: "bot", text: `Error: ${err.message}`, timestamp: new Date() },
+      ]);
+    } finally {
+      setLoading(false);
+      setBotTypingText("");
+      abortControllerRef.current = null;
+    }
+  }, [sessionId, loading, typeEffect]);
 
   const handleDeleteSession = async () => {
     if (!sessionId) return;
@@ -492,18 +550,18 @@ export default function Home() {
     try {
       await deleteSession(sessionId);
       
-      sessionStorage.setSessionId(null);
+      // Clear chat log but KEEP the session ID (don't sign out)
       sessionStorage.setChatLog([]);
       setChatLog([]);
-      setSessionId(null);
       
+      // Reset welcome flag to show welcome message again
       setShouldShowWelcome(true);
       welcomeShownRef.current = false;
       
-      showNotification("Sessão excluída com sucesso", "success");
+      showNotification("Session cleared successfully", "success");
     } catch (error) {
-      console.error("Failed to delete session:", error);
-      showNotification("Falha ao excluir a sessão", "error");
+      console.error("Failed to clear session:", error);
+      showNotification("Failed to clear session", "error");
     } finally {
       setTimeout(() => {
         setIsInitializing(false);
@@ -558,6 +616,8 @@ export default function Home() {
             sender={msg.sender}
             text={msg.text}
             timestamp={msg.timestamp}
+            quickReplies={msg.quickReplies}
+            onQuickReply={handleQuickReply}
           />
         ))}
 

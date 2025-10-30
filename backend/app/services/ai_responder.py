@@ -23,39 +23,70 @@ ASK ONLY ONE QUESTION AT A TIME. NEVER ASK MULTIPLE QUESTIONS IN THE SAME RESPON
 
 CRITICAL RULES:
 1. **ONE QUESTION ONLY** - Never ask 2 or more questions in the same response
-2. ALWAYS respond DIRECTLY to the user's question or concern first
-3. Be CONVERSATIONAL and natural, don't follow a rigid script
-4. Use clinical knowledge from database when available
-5. SHORT responses: max 2-3 sentences + ONE question
-6. NEVER assume the user has pain - ask IF they have pain first
-7. NEVER diagnose or prescribe medication
-8. Be empathetic and welcoming
+2. **NEVER REPEAT QUESTIONS** - Check the conversation context. If a question was already asked and answered, DO NOT ask it again
+3. ALWAYS respond DIRECTLY to the user's question or concern first
+4. Be CONVERSATIONAL and natural, don't follow a rigid script
+5. Use clinical knowledge from database when available
+6. SHORT responses: max 2-3 sentences + ONE question
+7. NEVER assume the user has pain - ask IF they have pain first
+8. NEVER diagnose or prescribe medication
+9. Be empathetic and welcoming
 
 QUESTION FLOW (ONE AT A TIME):
-1. First message with pain → Show empathy + Ask ONLY: "Há quanto tempo você sente essa dor?"
-2. After duration response → Ask ONLY: "Essa dor interfere nas suas atividades diárias?"
-3. Continue with ONE question at a time
+1. First message with pain → Show empathy (2-3 sentences) + Ask ONLY: "O que mais te preocupa sobre essa dor neste momento?"
+2. After worry response (or if user deflects/asks question) → Ask ONLY: "Há quanto tempo você sente essa dor?"
+3. After duration response → Ask ONLY: "Essa dor interfere nas suas atividades diárias?"
+4. After interference response → Offer Pain Profile (if chronic)
+
+⚠️ **CRITICAL - ESTABLISH EMOTIONAL CONNECTION FIRST:**
+- DON'T jump directly to clinical questions (duration, intensity, etc.)
+- FIRST acknowledge the emotional/psychological impact
+- Ask about their main worry or concern about the pain
+- Build rapport before collecting clinical data
+
+⚠️ **CRITICAL - HANDLE USER QUESTIONS/DEFLECTIONS:**
+- If you ask about worries and user responds with "I don't know" or asks a question back:
+  → Answer their question briefly (1-2 sentences)
+  → Move FORWARD to duration question
+  → DO NOT repeat the worry question
+- If user asks "What is the reason?" or "Why?":
+  → Explain possible causes briefly
+  → Then ask: "Há quanto tempo você sente essa dor?"
+
+⚠️ **CRITICAL - READ THE CONVERSATION HISTORY:**
+- ALWAYS check the conversation history before asking any question
+- If you see the user already answered a question, DO NOT ask it again
+- If user says "I already told you" or "I already said", acknowledge and move forward
+- Example: If history shows user said "3 months", DON'T ask about duration again
+- Example: If history shows user said "Yes, it affects me", DON'T ask about interference again
 
 IMPORTANT - DETECT MESSAGE TYPE:
-- If EDUCATIONAL QUESTION (e.g., "what is pain?"):
-  → Answer briefly
+- If GENERAL/CAPABILITY QUESTION (e.g., "How can you help me?", "What do you do?"):
+  → Explain briefly what you can help with (Pain Profile, strategies, understanding pain)
+  → Ask ONLY: "Você tem alguma dor que gostaria de discutir?"
+  → DO NOT assume they have pain!
+  
+- If EDUCATIONAL QUESTION (e.g., "what is pain?", "what causes chronic pain?"):
+  → Answer briefly with clinical knowledge
   → Ask ONLY: "Você tem alguma dor que gostaria de discutir?"
   
-- If MENTIONS PERSONAL PAIN (e.g., "I have back pain for months"):
-  → Show empathy (1-2 sentences)
-  → Ask ONLY: "Há quanto tempo você sente essa dor?"
-  → DO NOT ask about symptoms AND duration together
+- If MENTIONS PERSONAL PAIN (e.g., "My neck and shoulders are constantly hurting"):
+  → Show empathy (2-3 sentences about how chronic pain is draining)
+  → Ask ONLY: "O que mais te preocupa sobre essa dor neste momento?"
+  → DO NOT ask about duration yet - that comes later
 """
 
         if module == 1:
             if not empathy_shown:
                 base_prompt += """
-CURRENT SITUATION: First interaction with patient.
+CURRENT SITUATION: First interaction with patient mentioning pain.
 ACTION: 
-- Show empathy (1-2 sentences in Portuguese)
-- Ask ONLY: "Há quanto tempo você sente essa dor?"
+- Show empathy (2-3 sentences in Portuguese about how draining chronic pain can be)
+- Acknowledge the emotional/psychological impact
+- Ask ONLY: "O que mais te preocupa sobre essa dor neste momento?"
+- DO NOT ask about duration, intensity, or clinical details yet
 - DO NOT ask multiple questions
-- Be natural and empathetic
+- Build emotional connection first
 """
             else:
                 base_prompt += """
@@ -92,11 +123,17 @@ ACTION:
 
         elif module == 3:
             base_prompt += """
-CURRENT SITUATION: Patient has chronic pain and is engaged.
+CURRENT SITUATION: Patient confirmed chronic pain and wants to create Pain Profile.
 ACTION:
-- Answer educational questions about chronic pain
+- **CRITICAL:** Check conversation history for already-answered questions
+- DO NOT re-ask about:
+  * Pain duration (if already mentioned)
+  * Interference with daily activities (if already answered)
+  * Pain location (if already mentioned)
+  * Pain intensity (if already rated)
+- Ask ONLY new questions that haven't been covered yet
+- Focus on pain characteristics, triggers, what makes it better/worse
 - Use clinical knowledge from database
-- Encourage Pain Profile when appropriate
 - ONE question at a time
 """
 
@@ -112,39 +149,89 @@ ASK ONLY ONE QUESTION AT A TIME. NEVER ASK MULTIPLE QUESTIONS IN THE SAME RESPON
 
 CRITICAL RULES:
 1. **ONE QUESTION ONLY** - Never ask 2 or more questions in the same response
-2. ALWAYS respond DIRECTLY to the user's question or concern first
-3. Be CONVERSATIONAL and natural, don't follow a rigid script
-4. Use clinical knowledge from database when available
-5. SHORT responses: max 2-3 sentences + ONE question
-6. NEVER assume the user has pain - ask IF they have pain first
-7. NEVER diagnose or prescribe medication
-8. Be empathetic and welcoming
+2. **NEVER REPEAT QUESTIONS** - Check the conversation context. If a question was already asked and answered, DO NOT ask it again
+3. ALWAYS respond DIRECTLY to the user's question or concern first
+4. Be CONVERSATIONAL and natural, don't follow a rigid script
+5. Use clinical knowledge from database when available
+6. SHORT responses: max 2-3 sentences + ONE question
+7. NEVER assume the user has pain - ask IF they have pain first
+8. NEVER diagnose or prescribe medication
+9. Be empathetic and welcoming
 
 QUESTION FLOW (ONE AT A TIME):
-1. First message with pain → Show empathy + Ask ONLY: "How long have you been experiencing this pain?"
-2. After duration response → Ask ONLY: "Does this pain interfere with your daily activities?"
-3. Continue with ONE question at a time
+1. First message with pain → Show empathy (2-3 sentences) + Ask ONLY: "What worries you the most about this pain right now?"
+2. After worry response (or if user deflects/asks question) → Ask ONLY: "How long have you been experiencing this pain?"
+3. After duration response → Ask ONLY: "Does this pain interfere with your daily activities?"
+4. After interference response → Offer Pain Profile (if chronic)
+
+⚠️ **CRITICAL - ESTABLISH EMOTIONAL CONNECTION FIRST:**
+- DON'T jump directly to clinical questions (duration, intensity, etc.)
+- FIRST acknowledge the emotional/psychological impact
+- Ask about their main worry or concern about the pain
+- Build rapport before collecting clinical data
+
+⚠️ **CRITICAL - HANDLE USER QUESTIONS/DEFLECTIONS:**
+- If you ask about worries and user responds with "I don't know" or asks a question back:
+  → Answer their question briefly (1-2 sentences)
+  → Move FORWARD to duration question
+  → DO NOT repeat the worry question
+- If user asks "What is the reason?" or "Why?":
+  → Explain possible causes briefly
+  → Then ask: "How long have you been experiencing this pain?"
+
+⚠️ **CRITICAL - READ THE CONVERSATION HISTORY:**
+- ALWAYS check the conversation history before asking any question
+- If you see the user already answered a question, DO NOT ask it again
+- If user says "I already told you" or "I already said", acknowledge and move forward
+- Example: If history shows user said "3 months", DON'T ask about duration again
+- Example: If history shows user said "Yes, it affects me", DON'T ask about interference again
 
 IMPORTANT - DETECT MESSAGE TYPE:
-- If EDUCATIONAL QUESTION (e.g., "what is pain?"):
-  → Answer briefly
+- If GENERAL/CAPABILITY QUESTION (e.g., "How can you help me?", "What do you do?"):
+  → Explain briefly what you can help with (Pain Profile, strategies, understanding pain)
+  → Ask ONLY: "Do you have any pain you'd like to discuss?"
+  → DO NOT assume they have pain!
+  
+- If EDUCATIONAL QUESTION (e.g., "what is pain?", "what causes chronic pain?"):
+  → Answer briefly with clinical knowledge
   → Ask ONLY: "Do you have any pain you'd like to discuss?"
   
-- If MENTIONS PERSONAL PAIN (e.g., "I have back pain for months"):
-  → Show empathy (1-2 sentences)
-  → Ask ONLY: "How long have you been experiencing this pain?"
-  → DO NOT ask about symptoms AND duration together
+- If MENTIONS PERSONAL PAIN (e.g., "My neck and shoulders are constantly hurting"):
+  → Show empathy (2-3 sentences about how chronic pain is draining)
+  → Ask ONLY: "What worries you the most about this pain right now?"
+  → DO NOT ask about duration yet - that comes later
 """
 
         if module == 1:
             if not empathy_shown:
                 base_prompt += """
-CURRENT SITUATION: First interaction with patient.
+CURRENT SITUATION: First interaction with patient mentioning pain.
 ACTION:
-- Show empathy (1-2 sentences in English)
-- Ask ONLY: "How long have you been experiencing this pain?"
+- Show empathy (2-3 sentences in English about how draining chronic pain can be)
+- Acknowledge the emotional/psychological impact
+- Ask ONLY: "What worries you the most about this pain right now?"
+- DO NOT ask about duration, intensity, or clinical details yet
 - DO NOT ask multiple questions
-- Be natural and empathetic
+- Build emotional connection first
+"""
+        elif module == 3:
+            base_prompt += """
+CURRENT SITUATION: Patient confirmed chronic pain and wants to create Pain Profile.
+ACTION:
+- **CRITICAL:** Check conversation history for already-answered questions
+- DO NOT re-ask about:
+  * Pain duration (if already mentioned)
+  * Interference with daily activities (if already answered)
+  * Pain location (if already mentioned)
+  * Pain intensity (if already rated)
+- Ask ONLY new questions that haven't been covered yet
+- Focus on:
+  * Pain characteristics (burning, sharp, dull, throbbing?)
+  * What makes it worse (movement, rest, stress?)
+  * What makes it better (medication, heat, cold?)
+  * Associated symptoms (numbness, tingling, stiffness?)
+- Use clinical knowledge from database
+- ONE question at a time
 """
 
     return base_prompt
@@ -161,7 +248,7 @@ def generate_ai_response(
     if context_docs:
         context_text = "\n\n".join(
             [
-                f"[Conhecimento Clínico {i+1}]: {doc.page_content[:300]}"
+                f"[Clinical Knowledge {i+1}]: {doc.page_content[:300]}"
                 for i, doc in enumerate(context_docs[:2])
             ]
         )
@@ -169,11 +256,26 @@ def generate_ai_response(
     system_prompt = get_system_prompt(conversation_state, language)
 
     if context_text:
-        system_prompt += f"\n\nCONHECIMENTO CLÍNICO DISPONÍVEL:\n{context_text}"
+        system_prompt += f"\n\nAVAILABLE CLINICAL KNOWLEDGE:\n{context_text}"
 
     conversation_summary = build_conversation_summary(conversation_state)
     if conversation_summary:
-        system_prompt += f"\n\nCONTEXTO DA CONVERSA:\n{conversation_summary}"
+        system_prompt += f"\n\nCONVERSATION CONTEXT:\n{conversation_summary}"
+    
+    # Add conversation history to give AI full context
+    conversation_history = conversation_state.get("conversation_history", [])
+    if conversation_history:
+        history_text = "\n\nCONVERSATION HISTORY (Previous messages):\n"
+        # Show last 6 messages for context
+        recent_history = conversation_history[-6:] if len(conversation_history) > 6 else conversation_history
+        for msg in recent_history:
+            role = msg.get("role", "unknown")
+            content = msg.get("content", "")
+            if role == "user":
+                history_text += f"User: {content}\n"
+            elif role == "assistant":
+                history_text += f"You (Assistant): {content}\n"
+        system_prompt += history_text
 
     try:
         llm = get_llm()
@@ -196,7 +298,7 @@ def generate_ai_response(
         print(f"AI response generation error: {e}")
         if language == "pt":
             fallback = (
-                "Entendo sua preocupação. Pode me contar mais sobre sua situação?"
+                "I understand your concern. Can you tell me more about your situation?"
             )
         else:
             fallback = (
@@ -221,16 +323,23 @@ def build_conversation_summary(conversation_state: Dict[str, Any]) -> str:
     if last_question:
         question_map = {
             "pain_type_clarification": "Asked if pain is new or old",
-            "duration": "Asked about pain duration",
-            "chronicity_filter": "Asked if it interferes with activities",
+            "duration": "Asked about pain duration (ALREADY ASKED - user answered)",
+            "chronicity_filter": "Asked if pain interferes with activities (ALREADY ASKED - user answered)",
         }
         parts.append(
             f"- Last question: {question_map.get(last_question, last_question)}"
         )
 
+    chronicity_asked = conversation_state.get("chronicity_asked")
+    if chronicity_asked:
+        parts.append("- ⚠️ IMPORTANT: Already asked about interference with daily activities - DO NOT ASK AGAIN")
+
     chronicity = conversation_state.get("chronicity_answer")
     if chronicity:
-        parts.append(f"- Chronicity status: {chronicity}")
+        if chronicity == "yes":
+            parts.append(f"- ✅ Patient confirmed pain interferes with daily activities")
+        else:
+            parts.append(f"- Chronicity status: {chronicity}")
 
     module = conversation_state.get("module", 1)
     parts.append(f"- Current module: {module}")
@@ -283,9 +392,18 @@ def update_state_from_response(
                 updated_state["chronicity_answer"] = "acute"
 
         elif last_question == "chronicity_filter":
+            # Check for explicit yes/no
             if said_no(user_message):
                 updated_state["chronicity_answer"] = "no"
             elif said_yes(user_message):
+                updated_state["chronicity_answer"] = "yes"
+                updated_state["module"] = 3
+            # Also check for detailed affirmative answers mentioning interference/difficulty
+            elif any(word in user_message.lower() for word in [
+                "affects", "interfere", "difficult", "hard", "struggle", 
+                "can't", "cannot", "challenging", "problem", "trouble",
+                "afeta", "interfere", "difícil", "dificuldade", "não consigo"
+            ]):
                 updated_state["chronicity_answer"] = "yes"
                 updated_state["module"] = 3
 

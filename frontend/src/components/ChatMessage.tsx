@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
 
+interface QuickReply {
+  id: string;
+  text: string;
+}
+
 interface ChatMessageProps {
   sender: 'user' | 'bot';
   text: string;
   timestamp: Date;
+  quickReplies?: QuickReply[];
+  onQuickReply?: (text: string) => void;
 }
 
-export default function ChatMessage({ sender, text, timestamp }: ChatMessageProps) {
+export default function ChatMessage({ sender, text, timestamp, quickReplies, onQuickReply }: ChatMessageProps) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -64,6 +71,21 @@ export default function ChatMessage({ sender, text, timestamp }: ChatMessageProp
           minute: "2-digit",
         })}
       </span>
+      
+      {/* Quick Reply Buttons */}
+      {sender === "bot" && quickReplies && quickReplies.length > 0 && onQuickReply && (
+        <div className="flex flex-wrap gap-2 mt-3">
+          {quickReplies.map((reply) => (
+            <button
+              key={reply.id}
+              onClick={() => onQuickReply(reply.text)}
+              className="px-4 py-2 rounded-full border-2 border-[#FF2D44] text-[#FF2D44] hover:bg-[#FF2D44] hover:text-white transition-all duration-200 text-sm font-medium shadow-sm hover:shadow-md"
+            >
+              {reply.text}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
