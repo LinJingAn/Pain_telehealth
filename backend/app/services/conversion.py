@@ -106,80 +106,45 @@ def said_no(text: str) -> bool:
 
 def get_chronicity_filter_question(language: str = "pt") -> str:
     """Ask if pain interferes with daily activities"""
-    return {
-        "pt": "Essa dor dura há mais de 3 meses e atrapalha suas atividades diárias? Responda SIM ou NÃO.",
-        "en": "Has this pain lasted for more than 3 months and interfered with your daily activities? Answer YES or NO.",
-    }.get(language, "Essa dor dura há mais de 3 meses e atrapalha suas atividades diárias? Responda SIM ou NÃO.")
+    return "Has this pain lasted for more than 3 months and interfered with your daily activities? Answer YES or NO."
 
 
 def get_chronic_confirmation_response(language: str = "pt") -> str:
     """Generate response confirming chronic pain and offering Pain Profile"""
-    responses = {
-        "pt": (
-            "Entendo. Dor que persiste por mais de 3 meses e interfere nas suas atividades é considerada crônica.\n\n"
-            "A boa notícia é que existe um processo estruturado para entender as causas e aprender a controlá-la. "
-            "O **Perfil da Dor** é o primeiro passo — um questionário rápido que vai mapear os fatores que mantêm sua dor e criar um plano personalizado de autogestão.\n\n"
-            "Gostaria de começar seu Perfil da Dor agora? Leva apenas alguns minutos e pode fazer muita diferença."
-        ),
-        "en": (
-            "I understand. Pain that persists for more than 3 months and interferes with your activities is considered chronic.\n\n"
-            "The good news is there's a structured process to understand the causes and learn to control it. "
-            "The **Pain Profile** is the first step — a quick questionnaire that will map the factors maintaining your pain and create a personalized self-management plan.\n\n"
-            "Would you like to start your Pain Profile now? It only takes a few minutes and can make a big difference."
-        ),
-    }
-    return responses.get(language, responses["pt"])
+    return (
+        "I understand. Pain that persists for more than 3 months and interferes with your activities is considered chronic.\n\n"
+        "The good news is there's a structured process to understand the causes and learn to control it. "
+        "The **Pain Profile** is the first step — a quick questionnaire that will map the factors maintaining your pain and create a personalized self-management plan.\n\n"
+        "Would you like to start your Pain Profile now? It only takes a few minutes and can make a big difference."
+    )
 
 
 def get_acute_pain_referral(language: str = "pt") -> str:
     """Generate response for acute pain with doctor referral"""
-    responses = {
-        "pt": (
-            "Entendo. Como essa dor é recente, o ideal é consultar um médico para avaliar a causa e receber o tratamento adequado.\n\n"
-            "Enquanto você não consegue agendar uma consulta, algumas dicas podem ajudar: "
-            "descanse, evite esforços excessivos e, se necessário, aplique compressas na área afetada.\n\n"
-            "Espero que você se sinta melhor em breve! Se a dor piorar ou surgirem outros sintomas, procure atendimento médico urgente."
-        ),
-        "en": (
-            "I understand. Since this pain is recent, it's best to see a doctor to assess the cause and receive proper treatment.\n\n"
-            "While you can't schedule an appointment yet, some tips may help: "
-            "rest, avoid excessive strain, and if needed, apply compresses to the affected area.\n\n"
-            "I hope you feel better soon! If the pain worsens or other symptoms appear, seek urgent medical care."
-        ),
-    }
-    return responses.get(language, responses["pt"])
+    return (
+        "I understand. Since this pain is recent, it's best to see a doctor to assess the cause and receive proper treatment.\n\n"
+        "While you can't schedule an appointment yet, some tips may help: "
+        "rest, avoid excessive strain, and if needed, apply compresses to the affected area.\n\n"
+        "I hope you feel better soon! If the pain worsens or other symptoms appear, seek urgent medical care."
+    )
 
 
 def get_acute_guidance_response(language: str = "pt") -> str:
     """Generate response for non-interfering pain"""
-    return {
-        "pt": (
-            "Ok, parece que sua dor é mais recente — provavelmente aguda.\n\n"
-            "Nesse caso, uma consulta médica deve ajudar a resolver o problema mais rapidamente. "
-            "Enquanto isso, algumas dicas podem aliviar: descanse a área afetada, evite esforços excessivos e aplique compressas (quentes ou frias, dependendo do tipo de dor).\n\n"
-            "Gostaria que eu te mostrasse algumas orientações que podem ajudar enquanto você agenda uma consulta?"
-        ),
-        "en": (
-            "Okay, it sounds like your pain is more recent — probably acute.\n\n"
-            "In this case, a medical appointment should help solve the issue more quickly. "
-            "Meanwhile, some tips can help: rest the affected area, avoid excessive strain, and apply compresses (hot or cold, depending on the type of pain).\n\n"
-            "Would you like me to show you some guidance that can help while you schedule an appointment?"
-        ),
-    }.get(language, "Ok, parece que sua dor é mais recente — provavelmente aguda.")
+    return (
+        "Okay, it sounds like your pain is more recent — probably acute.\n\n"
+        "In this case, a medical appointment should help solve the issue more quickly. "
+        "Meanwhile, some tips can help: rest the affected area, avoid excessive strain, and apply compresses (hot or cold, depending on the type of pain).\n\n"
+        "Would you like me to show you some guidance that can help while you schedule an appointment?"
+    )
 
 
 def get_duration_acknowledgment(duration_months: int, language: str = "pt") -> str:
     """Acknowledge duration mentioned by user"""
     if duration_months >= 3:
-        return {
-            "pt": f"Entendo. {duration_months} {'mes' if duration_months == 1 else 'meses'} é um tempo significativo.",
-            "en": f"I understand. {duration_months} {'month' if duration_months == 1 else 'months'} is a significant time.",
-        }.get(language, f"Entendo. {duration_months} meses é um tempo significativo.")
+        return f"I understand. {duration_months} {'month' if duration_months == 1 else 'months'} is a significant time."
     else:
-        return {
-            "pt": f"Entendo. {duration_months} {'mes' if duration_months == 1 else 'meses'} é relativamente recente.",
-            "en": f"I understand. {duration_months} {'month' if duration_months == 1 else 'months'} is relatively recent.",
-        }.get(language, f"Entendo. {duration_months} meses é relativamente recente.")
+        return f"I understand. {duration_months} {'month' if duration_months == 1 else 'months'} is relatively recent."
 
 
 def process_module_2(
@@ -241,11 +206,8 @@ def process_module_2(
         conversation_state["chronicity_asked"] = True
         conversation_state["last_question"] = "chronicity_filter"
     else:
-        followup = {
-            "pt": "Pode me contar mais sobre como essa dor está afetando você?",
-            "en": "Can you tell me more about how this pain is affecting you?",
-        }
-        response_parts.append(followup.get(language, followup["pt"]))
+        followup = "Can you tell me more about how this pain is affecting you?"
+        response_parts.append(followup)
 
     final_response = "\n\n".join(response_parts)
     return final_response, conversation_state, action

@@ -50,12 +50,10 @@ def send_message(request: ChatRequest):
 
         conversation_state = get_conversation_state(request.session_id)
 
-        history = get_conversation_history(request.session_id, limit=10)
-
+        # Conversation history is now managed internally by the orchestrator
         bot_response, updated_state = process_user_message(
             user_message=request.message,
             conversation_state=conversation_state,
-            conversation_history=history,
             language=request.language,
         )
 

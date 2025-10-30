@@ -229,7 +229,7 @@ class PainCategoryEngine:
             return {
                 "phase": "initial_triage",
                 "action": "ask_initial_complaint",
-                "message_pt": "Olá! Para começar, quais são suas principais queixas de dor?",
+                "message": "Hello! To start, what are your main pain complaints?",
             }
 
         primary_cat_id = top_categories[0][0]
