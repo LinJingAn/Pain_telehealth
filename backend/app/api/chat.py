@@ -34,37 +34,40 @@ class ChatResponse(BaseModel):
     quick_replies: Optional[List[QuickReply]] = None
 
 
-def generate_quick_replies(conversation_state: Dict[str, Any], language: str = "pt", bot_message: str = "") -> Optional[List[QuickReply]]:
-    """Generate contextual quick reply options based on conversation state and bot message"""
+def extract_ai_generated_quick_replies(bot_message: str) -> tuple[str, Optional[List[QuickReply]]]:
+    """Extract AI-generated quick replies from bot message if present"""
+    if "---QUICK_REPLIES---" in bot_message and "---END_QUICK_REPLIES---" in bot_message:
+        parts = bot_message.split("---QUICK_REPLIES---")
+        message_text = parts[0].strip()
+        
+        replies_part = parts[1].split("---END_QUICK_REPLIES---")[0].strip()
+        reply_lines = [line.strip() for line in replies_part.split("\n") if line.strip()]
+        
+        quick_replies = [
+            QuickReply(id=f"ai_reply_{i}", text=line)
+            for i, line in enumerate(reply_lines)
+        ]
+        
+        return message_text, quick_replies
+    
+    return bot_message, None
+
+
+def generate_quick_replies_fallback(conversation_state: Dict[str, Any], language: str = "pt", bot_message: str = "", user_message: str = "") -> Optional[List[QuickReply]]:
+    """Generate fallback quick reply options for interference and profile questions only"""
     module = conversation_state.get("module", 1)
     last_question = conversation_state.get("last_question")
     empathy_shown = conversation_state.get("empathy_shown", False)
+    pain_type = conversation_state.get("pain_type", "general")
     
-    # Check if bot message is asking about worries
-    worry_keywords_pt = ["preocupa", "preocupação", "worry", "worries"]
+    # Don't generate fallback for worry questions - AI should handle those
+    worry_keywords_pt = ["preocupa", "preocupação"]
     worry_keywords_en = ["worry", "worries", "concern"]
     is_asking_worries = any(kw in bot_message.lower() for kw in worry_keywords_pt + worry_keywords_en)
     
-    # After showing empathy and asking about worries (Module 1 or Module 2)
-    if is_asking_worries and (module == 1 or module == 2):
-        if language == "pt":
-            return [
-                QuickReply(id="worry_cause", text="Não saber a causa"),
-                QuickReply(id="worry_work", text="Está afetando meu trabalho"),
-                QuickReply(id="worry_serious", text="Pode ser algo sério"),
-                QuickReply(id="worry_sleep", text="Não consigo dormir"),
-                QuickReply(id="worry_worse", text="Está piorando"),
-                QuickReply(id="worry_other", text="Outro motivo"),
-            ]
-        else:
-            return [
-                QuickReply(id="worry_cause", text="Not knowing the cause"),
-                QuickReply(id="worry_work", text="It's affecting my work"),
-                QuickReply(id="worry_serious", text="Might be something serious"),
-                QuickReply(id="worry_sleep", text="Can't sleep"),
-                QuickReply(id="worry_worse", text="Getting worse"),
-                QuickReply(id="worry_other", text="Other reason"),
-            ]
+    # Skip worry questions - AI must generate those
+    if is_asking_worries:
+        return None  # AI should have generated these
     
     # Check if bot message is asking about interference
     interference_keywords_pt = ["interfere", "atrapalha", "atividades diárias"]
@@ -143,14 +146,21 @@ def send_message(request: ChatRequest):
             language=request.language,
         )
 
+        # Extract AI-generated quick replies if present
+        clean_bot_response, ai_quick_replies = extract_ai_generated_quick_replies(bot_response)
+        
+        # If AI didn't generate quick replies, use fallback logic
+        if ai_quick_replies is None:
+            quick_replies = generate_quick_replies_fallback(updated_state, request.language, clean_bot_response, request.message)
+        else:
+            quick_replies = ai_quick_replies
+        
+        # Save the clean message (without quick reply markers)
         save_message(
-            session_id=request.session_id, role="assistant", content=bot_response
+            session_id=request.session_id, role="assistant", content=clean_bot_response
         )
 
         update_conversation_state(request.session_id, updated_state)
-        
-        # Generate quick reply options based on conversation state and bot message
-        quick_replies = generate_quick_replies(updated_state, request.language, bot_response)
 
         print(f"\n{'='*80}")
         print(f"🟢 RESPONSE")
@@ -163,7 +173,7 @@ def send_message(request: ChatRequest):
         return ChatResponse(
             session_id=request.session_id,
             user_message=request.message,
-            bot_response=bot_response,
+            bot_response=clean_bot_response,
             conversation_state=updated_state,
             quick_replies=quick_replies,
         )

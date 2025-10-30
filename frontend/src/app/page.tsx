@@ -610,16 +610,22 @@ export default function Home() {
             )}
           </div>
         )}
-        {chatLog.map((msg, index) => (
-          <ChatMessage
-            key={index}
-            sender={msg.sender}
-            text={msg.text}
-            timestamp={msg.timestamp}
-            quickReplies={msg.quickReplies}
-            onQuickReply={handleQuickReply}
-          />
-        ))}
+        {chatLog.map((msg, index) => {
+          // Only show quick replies on the LAST bot message
+          const isLastBotMessage = msg.sender === "bot" && 
+            index === chatLog.length - 1;
+          
+          return (
+            <ChatMessage
+              key={index}
+              sender={msg.sender}
+              text={msg.text}
+              timestamp={msg.timestamp}
+              quickReplies={isLastBotMessage ? msg.quickReplies : undefined}
+              onQuickReply={handleQuickReply}
+            />
+          );
+        })}
 
         {loading && <TypingIndicator text={botTypingText} />}
       </div>
