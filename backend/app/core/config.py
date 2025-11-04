@@ -10,6 +10,12 @@ class Settings(BaseSettings):
     debug: bool = True
 
     database_url: str
+    
+    postgres_host: str = "localhost"
+    postgres_port: str = "5432"
+    postgres_user: str = "postgres"
+    postgres_password: str
+    postgres_db: str = "pain_telehealth"
 
     openai_api_key: str
     openai_model: str = "gpt-4o-mini"
