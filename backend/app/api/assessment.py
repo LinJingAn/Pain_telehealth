@@ -1,12 +1,20 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional, Dict, Any, List
+import uuid
+from datetime import datetime
 
-from app.services.complete_pain_assessment import get_complete_assessment
-from app.services.decision_tree import get_decision_tree_engine
-from app.services.iasp_scoring_engine import get_iasp_engine
-from app.services.pain_profile_generator import get_profile_generator
-from app.services.treatment_recommender import get_treatment_recommender
+from app.services.conversation_orchestrator import (
+    ConversationOrchestrator,
+    initialize_conversation_state
+)
+from app.schemas import (
+    PainProfile,
+    ConversationStateEnum,
+    AssessmentStartRequest,
+    AssessmentStartResponse,
+    QuickReply
+)
 
 
 router = APIRouter(prefix="/assessment", tags=["pain-assessment"])
@@ -48,17 +56,29 @@ class ProfileExportRequest(BaseModel):
     format: str = "text"  # "text", "html", or "json"
 
 
-@router.post("/start", response_model=AssessmentResponse)
-def start_assessment(request: StartAssessmentRequest):
+@router.post("/start", response_model=AssessmentStartResponse)
+def start_assessment(request: AssessmentStartRequest):
     try:
-        assessment = get_complete_assessment()
-        result = assessment.start_new_assessment(language=request.language)
-
-        return AssessmentResponse(
-            message=result["message"],
-            conversation_state=result["state"],
-            requires_input=result["requires_input"],
-            assessment_complete=False,
+        # Initialize new conversation state
+        state = initialize_conversation_state()
+        orchestrator = ConversationOrchestrator(request.language)
+        
+        # Get initial greeting and transition to first sequence
+        result = orchestrator.process_message("", state)
+        
+        # Convert quick replies to proper format
+        quick_replies = [
+            QuickReply(id=qr.get("id", str(i)), text=qr.get("text", ""))
+            for i, qr in enumerate(result.get("quick_replies", []))
+        ]
+        
+        session_id = request.session_id or str(uuid.uuid4())
+        
+        return AssessmentStartResponse(
+            session_id=session_id,
+            initial_message=result["response"],
+            quick_replies=quick_replies,
+            current_state=ConversationStateEnum(result["state"])
         )
 
     except Exception as e:
@@ -70,19 +90,27 @@ def start_assessment(request: StartAssessmentRequest):
 @router.post("/message", response_model=AssessmentResponse)
 def process_assessment_message(request: AssessmentMessageRequest):
     try:
-        assessment = get_complete_assessment()
-
-        result = assessment.process_user_message(
-            request.message, request.conversation_state
+        # Use the conversation orchestrator
+        orchestrator = ConversationOrchestrator("pt")  # Default to PT
+        
+        result = orchestrator.process_message(
+            request.message,
+            request.conversation_state or {}
         )
-
+        
+        # Determine if input is still required
+        requires_input = result["state"] not in [
+            ConversationStateEnum.COMPLETED,
+            ConversationStateEnum.REPORT_READY
+        ]
+        
         return AssessmentResponse(
-            message=result["message"],
-            conversation_state=result["state"],
-            requires_input=result.get("requires_input", True),
+            message=result["response"],
+            conversation_state=result,
+            requires_input=requires_input,
             assessment_complete=result.get("assessment_complete", False),
-            profile=result.get("profile"),
-            alert_type=result.get("alert_type"),
+            profile=result.get("pain_profile"),
+            alert_type="safety" if result.get("safety_alert") else None
         )
 
     except Exception as e:
@@ -93,26 +121,23 @@ def process_assessment_message(request: AssessmentMessageRequest):
 
 @router.post("/triage", response_model=TriageResponse)
 def quick_triage(request: TriageRequest):
+    """Quick triage endpoint - simplified for new architecture"""
     try:
-        dt_engine = get_decision_tree_engine()
-        iasp_engine = get_iasp_engine()
-
-        dt_scores = dt_engine.score_initial_triage(request.user_input)
-        top_categories = dt_engine.get_top_categories(1)
-        top_category = top_categories[0][0] if top_categories else "Unknown"
-
-        red_flags_detected = dt_engine.check_red_flags(request.user_input)
-        red_flag_list = [f["flag"] for f in red_flags_detected]
-
-        iasp_scores = iasp_engine.get_current_scores()
-        dominant_mech, _ = iasp_engine.get_dominant_mechanism()
-
+        # Use orchestrator to check for red flags
+        orchestrator = ConversationOrchestrator(request.language)
+        safety_check = orchestrator.state_machine.check_safety_triggers(request.user_input)
+        
+        red_flags = []
+        if safety_check:
+            red_flags.append(safety_check.get("trigger", "safety_concern"))
+        
+        # For now, return simplified triage response
         return TriageResponse(
-            dt_scores=dt_scores,
-            iasp_scores=iasp_scores,
-            top_category=top_category,
-            top_mechanism=dominant_mech,
-            red_flags=red_flag_list,
+            dt_scores={},
+            iasp_scores={},
+            top_category="pain_assessment",
+            top_mechanism="undetermined",
+            red_flags=red_flags
         )
 
     except Exception as e:
@@ -121,8 +146,11 @@ def quick_triage(request: TriageRequest):
 
 @router.post("/profile/export")
 def export_profile(request: ProfileExportRequest):
+    """Export pain profile in different formats"""
     try:
+        from app.services.pain_profile_generator import get_profile_generator
         profile_gen = get_profile_generator()
+        
         profile = request.profile
         export_format = request.format.lower()
 
@@ -148,133 +176,23 @@ def export_profile(request: ProfileExportRequest):
         )
 
 
-@router.post("/dt/score")
-def score_decision_tree(request: TriageRequest):
-    try:
-        dt_engine = get_decision_tree_engine()
-        scores = dt_engine.score_initial_triage(request.user_input)
-        top_categories = dt_engine.get_top_categories(3)
+# Legacy endpoints - simplified or deprecated
 
+@router.get("/profile/{session_id}")
+def get_pain_profile(session_id: str):
+    """Get generated pain profile for a session"""
+    try:
+        # This would normally retrieve from database
+        # For now, return a placeholder
         return {
-            "scores": scores,
-            "top_categories": [
-                {"id": cat_id, "score": score} for cat_id, score in top_categories
-            ],
+            "session_id": session_id,
+            "profile_available": False,
+            "message": "Complete assessment to generate profile"
         }
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error scoring: {str(e)}")
-
-
-@router.get("/dt/questions/{category_id}")
-def get_dt_questions(category_id: str):
-    try:
-        dt_engine = get_decision_tree_engine()
-        category = dt_engine.get_category_by_id(category_id)
-
-        if not category:
-            raise HTTPException(
-                status_code=404, detail=f"Category {category_id} not found"
-            )
-
-        return {
-            "category_id": category_id,
-            "name": category.get("name_pt", ""),
-            "questions": category.get("questions", []),
-        }
-
-    except HTTPException:
-        raise
     except Exception as e:
         raise HTTPException(
-            status_code=500, detail=f"Error getting questions: {str(e)}"
+            status_code=500, detail=f"Error getting profile: {str(e)}"
         )
-
-
-@router.get("/iasp/questions/layer1")
-def get_iasp_layer1_questions(language: str = "pt"):
-    try:
-        iasp_engine = get_iasp_engine()
-        questions = iasp_engine.get_layer1_hook_questions(language)
-
-        return {"layer": 1, "questions": questions}
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Error getting questions: {str(e)}"
-        )
-
-
-@router.post("/iasp/answer")
-def process_iasp_answer(
-    question_id: str, answer: Any, question_data: Optional[Dict] = None
-):
-    try:
-        iasp_engine = get_iasp_engine()
-        result = iasp_engine.process_answer(question_id, answer, question_data)
-        scores = iasp_engine.get_current_scores()
-
-        return {
-            "result": result,
-            "scores": scores,
-            "is_mixed": iasp_engine.is_mixed_pain(),
-        }
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Error processing answer: {str(e)}"
-        )
-
-
-@router.get("/iasp/assessment")
-def get_iasp_assessment(language: str = "pt"):
-    try:
-        iasp_engine = get_iasp_engine()
-        assessment = iasp_engine.generate_iasp_assessment(language)
-
-        return assessment
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Error generating assessment: {str(e)}"
-        )
-
-
-@router.post("/treatment/recommend")
-def get_treatment_recommendations(
-    dt_assessment: Dict[str, Any], iasp_assessment: Dict[str, Any], language: str = "pt"
-):
-    try:
-        recommender = get_treatment_recommender()
-        recommendations = recommender.get_recommendations(
-            dt_assessment, iasp_assessment, language
-        )
-
-        return recommendations
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Error getting recommendations: {str(e)}"
-        )
-
-
-@router.get("/treatment/cards/{card_id}")
-def get_treatment_card(card_id: str, language: str = "pt"):
-    try:
-        recommender = get_treatment_recommender()
-        card = recommender.get_treatment_card_details(card_id, language)
-
-        if not card:
-            raise HTTPException(
-                status_code=404, detail=f"Treatment card {card_id} not found"
-            )
-
-        return card
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error getting card: {str(e)}")
 
 
 @router.get("/health")

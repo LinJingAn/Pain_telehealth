@@ -4,12 +4,20 @@ from typing import Union
 
 
 class Settings(BaseSettings):
-    app_name: str = "Pain Telehealth"
+    app_name: str = "Pain Telehealth API"
     app_version: str = "2.0.0"
     environment: str = "development"
     debug: bool = True
 
+    # Database
     database_url: str
+
+    # PostgreSQL Vector Database
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+    postgres_user: str = "postgres"
+    postgres_password: str = ""
+    postgres_db: str = "pain_telehealth_vectors"
 
     openai_api_key: str
     openai_model: str = "gpt-4o-mini"
