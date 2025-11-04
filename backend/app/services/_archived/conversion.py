@@ -3,13 +3,11 @@ from typing import Dict, Any, Optional, Tuple
 
 
 def extract_duration_months(text: str) -> Optional[int]:
-    """Extract pain duration in months from user message"""
     if not text:
         return None
 
     text_lower = text.lower()
 
-    # Check for numeric months/years
     match = re.search(r"\b(\d+)\s*(month|months|mes|meses)\b", text_lower, re.I)
     if match:
         return int(match.group(1))
@@ -18,7 +16,6 @@ def extract_duration_months(text: str) -> Optional[int]:
     if match:
         return int(match.group(1)) * 12
 
-    # Check for word numbers
     word_numbers = {
         "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
         "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12,
@@ -36,12 +33,10 @@ def extract_duration_months(text: str) -> Optional[int]:
 
 
 def is_chronic_duration(duration_months: Optional[int]) -> bool:
-    """Check if duration qualifies as chronic (>= 3 months)"""
     return duration_months is not None and duration_months >= 3
 
 
 def indicates_new_pain(text: str) -> bool:
-    """Check if user indicates pain is new/recent"""
     if not text:
         return False
 
@@ -55,7 +50,6 @@ def indicates_new_pain(text: str) -> bool:
 
 
 def indicates_ongoing_pain(text: str) -> bool:
-    """Check if user indicates pain is ongoing/chronic"""
     if not text:
         return False
 
@@ -68,7 +62,6 @@ def indicates_ongoing_pain(text: str) -> bool:
 
 
 def said_yes(text: str) -> bool:
-    """Detect affirmative response"""
     if not text:
         return False
 
@@ -85,7 +78,6 @@ def said_yes(text: str) -> bool:
 
 
 def said_no(text: str) -> bool:
-    """Detect negative response"""
     if not text:
         return False
 
@@ -105,12 +97,10 @@ def said_no(text: str) -> bool:
 
 
 def get_chronicity_filter_question(language: str = "pt") -> str:
-    """Ask if pain interferes with daily activities"""
     return "Has this pain lasted for more than 3 months and interfered with your daily activities? Answer YES or NO."
 
 
 def get_chronic_confirmation_response(language: str = "pt") -> str:
-    """Generate response confirming chronic pain and offering Pain Profile"""
     return (
         "I understand. Pain that persists for more than 3 months and interferes with your activities is considered chronic.\n\n"
         "The good news is there's a structured process to understand the causes and learn to control it. "
@@ -120,7 +110,6 @@ def get_chronic_confirmation_response(language: str = "pt") -> str:
 
 
 def get_acute_pain_referral(language: str = "pt") -> str:
-    """Generate response for acute pain with doctor referral"""
     return (
         "I understand. Since this pain is recent, it's best to see a doctor to assess the cause and receive proper treatment.\n\n"
         "While you can't schedule an appointment yet, some tips may help: "
@@ -130,7 +119,6 @@ def get_acute_pain_referral(language: str = "pt") -> str:
 
 
 def get_acute_guidance_response(language: str = "pt") -> str:
-    """Generate response for non-interfering pain"""
     return (
         "Okay, it sounds like your pain is more recent — probably acute.\n\n"
         "In this case, a medical appointment should help solve the issue more quickly. "
@@ -140,7 +128,6 @@ def get_acute_guidance_response(language: str = "pt") -> str:
 
 
 def get_duration_acknowledgment(duration_months: int, language: str = "pt") -> str:
-    """Acknowledge duration mentioned by user"""
     if duration_months >= 3:
         return f"I understand. {duration_months} {'month' if duration_months == 1 else 'months'} is a significant time."
     else:
@@ -150,7 +137,6 @@ def get_duration_acknowledgment(duration_months: int, language: str = "pt") -> s
 def process_module_2(
     user_message: str, conversation_state: Dict[str, Any], language: str = "pt"
 ) -> Tuple[str, Dict[str, Any], Optional[str]]:
-    """Process Module 2: Chronicity assessment logic"""
     response_parts = []
     action = None
 

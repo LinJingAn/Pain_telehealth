@@ -1,15 +1,9 @@
-"""
-Conversation State Machine for Pain Telehealth
-Implements the 3-sequence diagnostic intake system as per project requirements
-"""
-
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, List, Optional
 from enum import Enum
 from datetime import datetime
 
 
 class ConversationState(Enum):
-    """State machine states as per implementation document"""
     GREETING = "greeting"
     SEQ1_CAUSE_SPREAD = "seq1_cause_spread"
     SEQ2_HYPERSENSITIVITY = "seq2_hypersensitivity"
@@ -22,7 +16,6 @@ class ConversationState(Enum):
 
 
 class DiagnosticSequence:
-    """Manages the three diagnostic sequences for pain assessment"""
     
     def __init__(self):
         self.sequences = {
@@ -47,19 +40,16 @@ class DiagnosticSequence:
         }
         
     def is_sequence_complete(self, sequence_name: str) -> bool:
-        """Check if a sequence has collected all required data"""
         seq = self.sequences.get(sequence_name, {})
         required = seq.get("required_data", [])
         collected = seq.get("collected_data", {})
         return all(field in collected for field in required)
     
     def add_data(self, sequence_name: str, field: str, value: Any):
-        """Add collected data to a sequence"""
         if sequence_name in self.sequences:
             self.sequences[sequence_name]["collected_data"][field] = value
     
     def get_next_required_field(self, sequence_name: str) -> Optional[str]:
-        """Get the next field that needs to be collected for a sequence"""
         seq = self.sequences.get(sequence_name, {})
         required = seq.get("required_data", [])
         collected = seq.get("collected_data", {})
@@ -71,10 +61,6 @@ class DiagnosticSequence:
 
 
 class ConversationStateMachine:
-    """
-    Main state machine for conversation flow
-    Implements the exact flow from the implementation document
-    """
     
     def __init__(self, language: str = "pt"):
         self.current_state = ConversationState.GREETING
@@ -89,10 +75,6 @@ class ConversationStateMachine:
         }
         
     def transition(self, next_state: ConversationState) -> bool:
-        """
-        Transition to next state if valid
-        Returns True if transition successful, False otherwise
-        """
         valid_transitions = {
             ConversationState.GREETING: [ConversationState.SEQ1_CAUSE_SPREAD, ConversationState.SAFETY_INTERRUPT],
             ConversationState.SEQ1_CAUSE_SPREAD: [ConversationState.SEQ2_HYPERSENSITIVITY, ConversationState.SAFETY_INTERRUPT],
@@ -111,7 +93,6 @@ class ConversationStateMachine:
         return False
     
     def get_state_progress(self) -> Dict[str, Any]:
-        """Get current progress through the diagnostic sequences"""
         return {
             "current_state": self.current_state.value,
             "sequence_1_complete": self.diagnostic.is_sequence_complete("sequence_1"),
@@ -125,11 +106,6 @@ class ConversationStateMachine:
         }
     
     def check_safety_triggers(self, user_message: str) -> Optional[Dict[str, Any]]:
-        """
-        Check for red flags and safety triggers in user message
-        Returns safety event if triggered, None otherwise
-        """
-        # Red flag keywords that require immediate attention
         red_flags = {
             "pt": {
                 "high_severity": [
@@ -175,7 +151,6 @@ class ConversationStateMachine:
         return None
     
     def generate_pain_profile(self) -> Dict[str, Any]:
-        """Generate the pain profile based on collected data"""
         profile = {
             "generated_at": datetime.now().isoformat(),
             "language": self.language,
@@ -203,17 +178,12 @@ class ConversationStateMachine:
         return profile
     
     def _determine_pain_driver(self) -> str:
-        """
-        Determine the pain driver based on collected data
-        Returns: nociceptive, neuropathic, nociplastic, or mixed
-        """
         indicators = {
             "nociceptive": 0,
             "neuropathic": 0,
             "nociplastic": 0
         }
         
-        # Check sequence 1 data for neuropathic indicators
         quality = self.diagnostic.sequences["sequence_1"]["collected_data"].get("quality", [])
         if isinstance(quality, list):
             neuropathic_qualities = ["burning", "tingling", "electric", "shooting", "queimação", "formigamento", "elétrico", "pontada"]
@@ -221,24 +191,21 @@ class ConversationStateMachine:
                 if any(nq in q.lower() for nq in neuropathic_qualities):
                     indicators["neuropathic"] += 1
         
-        # Check sequence 2 data for nociplastic indicators
         if self.diagnostic.sequences["sequence_2"]["collected_data"].get("allodynia"):
             indicators["nociplastic"] += 1
         if self.diagnostic.sequences["sequence_2"]["collected_data"].get("hyperalgesia"):
             indicators["nociplastic"] += 1
             
-        # Check sequence 3 data for central sensitization
         if self.diagnostic.sequences["sequence_3"]["collected_data"].get("stress_impact"):
             indicators["nociplastic"] += 1
         if self.diagnostic.sequences["sequence_3"]["collected_data"].get("sleep_impact"):
             indicators["nociplastic"] += 1
         
-        # Determine primary driver
         max_indicator = max(indicators.values())
         if max_indicator == 0:
             return "undetermined"
         
-        # Check for mixed presentation
+        
         high_indicators = [k for k, v in indicators.items() if v >= max_indicator * 0.7]
         if len(high_indicators) > 1:
             return "mixed"
@@ -247,11 +214,9 @@ class ConversationStateMachine:
 
 
 class QuickReplyGenerator:
-    """Generates contextual quick reply options based on state and question"""
     
     @staticmethod
     def get_quick_replies(state: ConversationState, question_type: str, language: str = "pt") -> List[Dict[str, str]]:
-        """Generate quick replies based on current state and question"""
         
         quick_replies = {
             "location": {
@@ -411,12 +376,10 @@ class QuickReplyGenerator:
         return quick_replies.get(question_type, {}).get(language, [])
 
 
-# Singleton instances
 _state_machine_instance = None
 
 
 def get_state_machine(language: str = "pt") -> ConversationStateMachine:
-    """Get or create the conversation state machine singleton"""
     global _state_machine_instance
     if _state_machine_instance is None:
         _state_machine_instance = ConversationStateMachine(language)
@@ -424,7 +387,6 @@ def get_state_machine(language: str = "pt") -> ConversationStateMachine:
 
 
 def reset_state_machine(language: str = "pt") -> ConversationStateMachine:
-    """Reset and return a new state machine instance"""
     global _state_machine_instance
     _state_machine_instance = ConversationStateMachine(language)
     return _state_machine_instance

@@ -59,14 +59,11 @@ class ProfileExportRequest(BaseModel):
 @router.post("/start", response_model=AssessmentStartResponse)
 def start_assessment(request: AssessmentStartRequest):
     try:
-        # Initialize new conversation state
         state = initialize_conversation_state()
         orchestrator = ConversationOrchestrator(request.language)
         
-        # Get initial greeting and transition to first sequence
         result = orchestrator.process_message("", state)
         
-        # Convert quick replies to proper format
         quick_replies = [
             QuickReply(id=qr.get("id", str(i)), text=qr.get("text", ""))
             for i, qr in enumerate(result.get("quick_replies", []))
@@ -90,15 +87,13 @@ def start_assessment(request: AssessmentStartRequest):
 @router.post("/message", response_model=AssessmentResponse)
 def process_assessment_message(request: AssessmentMessageRequest):
     try:
-        # Use the conversation orchestrator
-        orchestrator = ConversationOrchestrator("pt")  # Default to PT
+        orchestrator = ConversationOrchestrator("pt")
         
         result = orchestrator.process_message(
             request.message,
             request.conversation_state or {}
         )
         
-        # Determine if input is still required
         requires_input = result["state"] not in [
             ConversationStateEnum.COMPLETED,
             ConversationStateEnum.REPORT_READY
@@ -121,9 +116,7 @@ def process_assessment_message(request: AssessmentMessageRequest):
 
 @router.post("/triage", response_model=TriageResponse)
 def quick_triage(request: TriageRequest):
-    """Quick triage endpoint - simplified for new architecture"""
     try:
-        # Use orchestrator to check for red flags
         orchestrator = ConversationOrchestrator(request.language)
         safety_check = orchestrator.state_machine.check_safety_triggers(request.user_input)
         
@@ -131,7 +124,6 @@ def quick_triage(request: TriageRequest):
         if safety_check:
             red_flags.append(safety_check.get("trigger", "safety_concern"))
         
-        # For now, return simplified triage response
         return TriageResponse(
             dt_scores={},
             iasp_scores={},
@@ -146,7 +138,6 @@ def quick_triage(request: TriageRequest):
 
 @router.post("/profile/export")
 def export_profile(request: ProfileExportRequest):
-    """Export pain profile in different formats"""
     try:
         from app.services.pain_profile_generator import get_profile_generator
         profile_gen = get_profile_generator()
@@ -176,14 +167,9 @@ def export_profile(request: ProfileExportRequest):
         )
 
 
-# Legacy endpoints - simplified or deprecated
-
 @router.get("/profile/{session_id}")
 def get_pain_profile(session_id: str):
-    """Get generated pain profile for a session"""
     try:
-        # This would normally retrieve from database
-        # For now, return a placeholder
         return {
             "session_id": session_id,
             "profile_available": False,

@@ -183,7 +183,7 @@ class CompletePainAssessment:
             self.current_stage = "iasp_deep_dive"
             return self._handle_iasp_deep_dive(
                 None, language
-            )  # Get first deep dive question
+            )
 
         elif strategy["stage"] == "layer_1_triage":
             next_q = strategy["next_question"]
@@ -323,7 +323,7 @@ class CompletePainAssessment:
         sections = profile.get("sections", {})
 
         message = """
-            ✅ **YOUR PAIN PROFILE HAS BEEN GENERATED!**
+            **YOUR PAIN PROFILE HAS BEEN GENERATED!**
 
             Here is a summary of your profile:
 

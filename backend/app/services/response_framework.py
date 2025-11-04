@@ -1,11 +1,3 @@
-"""
-Response Framework for Pain Telehealth
-Implements the required 3-step response structure using AI:
-1. Validate & empathize
-2. Provide context or insight  
-3. Ask one relevant follow-up
-"""
-
 from typing import Dict, Any, Optional, List, Tuple
 from app.services.conversation_state_machine import (
     ConversationState, 
@@ -16,12 +8,7 @@ from app.services.ai_conversation_engine import AIConversationEngine
 
 
 class ResponseFramework:
-    """
-    Manages the structured response generation following the client requirements:
-    🟣 Empathy → 🔵 Interpretation → 🟢 One data-driven question
-    Now powered by AI for dynamic, contextual responses
-    """
-    
+
     def __init__(self, language: str = "pt"):
         self.language = language
         self.ai_engine = AIConversationEngine(language)

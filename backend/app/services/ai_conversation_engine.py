@@ -1,8 +1,3 @@
-"""
-AI Conversation Engine using GPT-4o-mini
-Generates dynamic responses and quick replies based on patient context
-"""
-
 import json
 from typing import Dict, Any, List, Tuple, Optional
 from openai import OpenAI
@@ -10,17 +5,12 @@ from app.core.config import settings
 from app.services.conversation_state_machine import ConversationState
 
 
-class AIConversationEngine:
-    """
-    AI-powered conversation engine that generates contextual responses
-    and quick replies using GPT-4o-mini
-    """
-    
+class AIConversationEngine:  
     def __init__(self, language: str = "pt"):
         self.language = language
         self.client = OpenAI(api_key=settings.openai_api_key)
         self.model = "gpt-4o-mini"
-        self.other_count = {}  # Track "Other..." selections per session
+        self.other_count = {}
         
     def generate_response(
         self,
@@ -30,31 +20,20 @@ class AIConversationEngine:
         collected_data: Dict[str, Any],
         next_field: str
     ) -> Tuple[str, List[Dict[str, str]]]:
-        """
-        Generate AI response and quick replies based on patient context
-        
-        Returns: (response_text, quick_replies)
-        """
-        
-        # Build the system prompt based on current state
         system_prompt = self._build_system_prompt(current_state, next_field, collected_data)
         
-        # Build conversation context
         messages = [
             {"role": "system", "content": system_prompt}
         ]
         
-        # Add conversation history
-        for msg in conversation_history[-10:]:  # Last 10 messages for context
+        for msg in conversation_history[-10:]:
             messages.append({
                 "role": msg.get("role", "user"),
                 "content": msg.get("content", "")
             })
         
-        # Add current user message
         messages.append({"role": "user", "content": user_message})
         
-        # Generate AI response
         try:
             completion = self.client.chat.completions.create(
                 model=self.model,
@@ -64,13 +43,11 @@ class AIConversationEngine:
                 response_format={"type": "json_object"}
             )
             
-            # Parse the response
             ai_response = json.loads(completion.choices[0].message.content)
             
             response_text = ai_response.get("response", "")
             quick_replies_raw = ai_response.get("quick_replies", [])
             
-            # Process quick replies
             quick_replies = self._process_quick_replies(
                 quick_replies_raw, 
                 user_message,
@@ -81,7 +58,6 @@ class AIConversationEngine:
             
         except Exception as e:
             print(f"AI generation error: {str(e)}")
-            # Fallback response
             return self._get_fallback_response(current_state, next_field)
     
     def _build_system_prompt(
@@ -90,7 +66,6 @@ class AIConversationEngine:
         next_field: str,
         collected_data: Dict[str, Any]
     ) -> str:
-        """Build context-aware system prompt for AI"""
         
         language_name = "Portuguese" if self.language == "pt" else "English"
         
@@ -112,15 +87,15 @@ RESPONSE FORMAT:
 You must respond in valid JSON with this structure:
 {{
     "response": "Your complete response following the 3-step structure",
-    "quick_replies": ["option1", "option2", "option3", "option4", "Other...", "Not sure"]
+    "quick_replies": ["option1", "option2", "option3", "option4", "option5"]
 }}
 
 QUICK REPLY RULES:
-- Generate 3-5 contextually relevant options for {next_field}
-- ALWAYS include "Other..." as an option
-- ALWAYS include "Not sure" or "I don't know" as the last option
+- Generate 4-6 contextually relevant and SPECIFIC options for {next_field}
+- DO NOT include "Other...", "Outro...", "I don't know", or "Não sei" (these are added automatically)
 - Options should be short (2-4 words max)
 - Be specific to what you're asking about
+- Focus on the most common, clinically relevant options
 
 SAFETY RULES:
 - If patient mentions: numbness, loss of control, fever, trauma, suicidal thoughts → Include safety message
@@ -131,7 +106,6 @@ SAFETY RULES:
 FIELD-SPECIFIC GUIDANCE:
 """
         
-        # Add field-specific instructions
         field_prompts = {
             "location": """Ask WHERE they feel pain. Quick replies: body parts like "Lower back", "Neck", "Shoulder", "Legs", etc.""",
             "onset": """Ask HOW the pain started. Quick replies: "Injury", "Gradual", "Sudden", "After activity", etc.""",
@@ -156,49 +130,46 @@ FIELD-SPECIFIC GUIDANCE:
         user_message: str,
         next_field: str
     ) -> List[Dict[str, str]]:
-        """Process and format quick replies with Other... handling"""
-        
         session_key = f"{next_field}"
         
-        # Check if user selected "Other..." previously
         if "other" in user_message.lower() or "outro" in user_message.lower():
             self.other_count[session_key] = self.other_count.get(session_key, 0) + 1
         
         quick_replies = []
         
-        # If selected "Other..." twice, return empty (force free input)
         if self.other_count.get(session_key, 0) >= 2:
             return []
         
-        # If selected "Other..." once, generate more diverse options
         if self.other_count.get(session_key, 0) == 1:
-            # Request more diverse options from AI
             quick_replies_raw = self._generate_extended_options(next_field)
         
-        # Format quick replies
-        for i, text in enumerate(quick_replies_raw[:8]):  # Max 8 options
-            quick_replies.append({
-                "id": f"{next_field}_{i}",
-                "text": text
-            })
+        excluded_options = {
+            "Other...", "Outro...", "Other", "Outro",
+            "I don't know", "Não sei", "Not sure", "Não tenho certeza",
+            "Don't know", "I'm not sure"
+        }
         
-        # Always add "Other..." unless we're at the second selection
+        for i, text in enumerate(quick_replies_raw[:8]):
+            if text.strip() not in excluded_options:
+                quick_replies.append({
+                    "id": f"{next_field}_{i}",
+                    "text": text
+                })
+        
         if self.other_count.get(session_key, 0) < 1:
             quick_replies.append({
                 "id": f"{next_field}_other",
                 "text": "Other..." if self.language == "en" else "Outro..."
             })
         
-        # Always add "Not sure"
         quick_replies.append({
             "id": f"{next_field}_not_sure",
-            "text": "Not sure" if self.language == "en" else "Não sei"
+            "text": "I don't know" if self.language == "en" else "Não sei"
         })
         
         return quick_replies
     
     def _generate_extended_options(self, field: str) -> List[str]:
-        """Generate more diverse options when user selects Other..."""
         
         extended_options = {
             "location": {
@@ -219,11 +190,9 @@ FIELD-SPECIFIC GUIDANCE:
             }
         }
         
-        # Get extended options for the field
         options = extended_options.get(field, {}).get(self.language, [])
         
         if not options:
-            # Generate generic extended options
             prompt = f"Generate 8 different options for {field} in {self.language}"
             try:
                 completion = self.client.chat.completions.create(
@@ -248,7 +217,6 @@ FIELD-SPECIFIC GUIDANCE:
         current_state: ConversationState, 
         next_field: str
     ) -> Tuple[str, List[Dict[str, str]]]:
-        """Fallback response if AI generation fails"""
         
         if self.language == "pt":
             response = f"Obrigado por compartilhar isso. Pode me contar mais sobre {next_field}?"
@@ -274,7 +242,6 @@ FIELD-SPECIFIC GUIDANCE:
         safety_type: str,
         trigger: str
     ) -> Tuple[str, List[Dict[str, str]]]:
-        """Generate AI-powered safety response"""
         
         prompt = f"""Generate an empathetic safety response in {self.language} for:
 Safety Type: {safety_type}
@@ -302,7 +269,6 @@ Return as JSON with 'response' and 'quick_replies' for getting help."""
             result = json.loads(completion.choices[0].message.content)
             return result.get("response", ""), self._format_safety_quick_replies()
         except:
-            # Fallback safety response
             if self.language == "pt":
                 return (
                     "Sua segurança é minha prioridade. Por favor, procure ajuda médica imediatamente.",
@@ -315,7 +281,6 @@ Return as JSON with 'response' and 'quick_replies' for getting help."""
                 )
     
     def _format_safety_quick_replies(self) -> List[Dict[str, str]]:
-        """Format safety quick replies"""
         if self.language == "pt":
             return [
                 {"id": "emergency", "text": "Ligar emergência"},
@@ -332,7 +297,6 @@ Return as JSON with 'response' and 'quick_replies' for getting help."""
             ]
     
     def reset_other_count(self, field: str = None):
-        """Reset the Other... selection counter"""
         if field:
             self.other_count.pop(field, None)
         else:

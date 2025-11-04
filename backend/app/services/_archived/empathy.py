@@ -2,7 +2,6 @@ from typing import Dict, Any, Optional, Tuple
 
 
 def detect_pain_intent(text: str) -> bool:
-    """Detect if user message mentions pain-related keywords"""
     text_lower = text.lower()
     
     pain_keywords = [
@@ -16,7 +15,6 @@ def detect_pain_intent(text: str) -> bool:
 
 
 def detect_pain_location(text: str) -> Optional[str]:
-    """Detect body location mentioned in user message"""
     text_lower = text.lower()
 
     locations = {
@@ -34,7 +32,6 @@ def detect_pain_location(text: str) -> Optional[str]:
 
 
 def detect_pain_quality(text: str) -> list[str]:
-    """Detect pain quality descriptors (sharp, burning, etc.)"""
     text_lower = text.lower()
 
     qualities = {
@@ -49,22 +46,18 @@ def detect_pain_quality(text: str) -> list[str]:
 
 
 def get_empathy_response(language: str = "pt") -> str:
-    """Generate empathetic response to pain mention"""
     return "I understand. I'm sorry that you're in pain. Let me help you now."
 
 
 def get_location_question(language: str = "pt") -> str:
-    """Ask about pain location"""
     return "Where exactly do you feel the pain?"
 
 
 def get_quality_question(language: str = "pt") -> str:
-    """Ask about pain quality/characteristics"""
     return "How would you describe this pain — is it sharp, pressing, burning, or heavy?"
 
 
 def get_associated_symptoms_question(pain_type: str, language: str = "pt") -> str:
-    """Ask about associated symptoms based on pain location"""
     questions = {
         "head": "Do you also feel nausea, dizziness, or sensitivity to light?",
         "back": "Does the pain radiate to your legs or do you feel tingling?",
@@ -75,7 +68,6 @@ def get_associated_symptoms_question(pain_type: str, language: str = "pt") -> st
 
 
 def get_helpful_response(pain_type: str, pain_qualities: list[str], language: str = "pt") -> str:
-    """Generate helpful response based on pain type (NOT USED - kept for compatibility)"""
     responses = {
         "head": "It sounds like a tension headache. Try to relax your neck and shoulders, stay hydrated, and get some rest.",
         "back": "Back pain can be relieved with gentle stretching and proper posture. Avoid staying in the same position for too long and consider applying warm compresses.",
@@ -87,19 +79,16 @@ def get_helpful_response(pain_type: str, pain_qualities: list[str], language: st
 
 
 def get_pain_type_clarification_question(language: str = "pt") -> str:
-    """Ask if pain is new or ongoing"""
     return "Is this pain new or have you been living with it for some time?"
 
 
 def get_duration_question(language: str = "pt") -> str:
-    """Ask about pain duration"""
     return "How long have you been experiencing this pain?"
 
 
 def process_module_1(
     user_message: str, conversation_state: Dict[str, Any], language: str = "pt"
 ) -> Tuple[str, Dict[str, Any]]:
-    """Process Module 1: Initial empathy and pain detection (NOT USED - AI handles this now)"""
     has_pain = detect_pain_intent(user_message)
 
     if not has_pain:

@@ -360,11 +360,9 @@ def generate_ai_response(
     if conversation_summary:
         system_prompt += f"\n\nCONVERSATION CONTEXT:\n{conversation_summary}"
     
-    # Add conversation history to give AI full context
     conversation_history = conversation_state.get("conversation_history", [])
     if conversation_history:
         history_text = "\n\nCONVERSATION HISTORY (Previous messages):\n"
-        # Show last 6 messages for context
         recent_history = conversation_history[-6:] if len(conversation_history) > 6 else conversation_history
         for msg in recent_history:
             role = msg.get("role", "unknown")
@@ -407,7 +405,6 @@ def generate_ai_response(
 
 
 def build_conversation_summary(conversation_state: Dict[str, Any]) -> str:
-    """Build conversation context summary for the AI"""
     parts = []
 
     if conversation_state.get("empathy_shown"):
@@ -430,12 +427,12 @@ def build_conversation_summary(conversation_state: Dict[str, Any]) -> str:
 
     chronicity_asked = conversation_state.get("chronicity_asked")
     if chronicity_asked:
-        parts.append("- ⚠️ IMPORTANT: Already asked about interference with daily activities - DO NOT ASK AGAIN")
+        parts.append("- Already asked about interference with daily activities - DO NOT ASK AGAIN")
 
     chronicity = conversation_state.get("chronicity_answer")
     if chronicity:
         if chronicity == "yes":
-            parts.append(f"- ✅ Patient confirmed pain interferes with daily activities")
+            parts.append(f"- Patient confirmed pain interferes with daily activities")
         else:
             parts.append(f"- Chronicity status: {chronicity}")
 
@@ -490,13 +487,11 @@ def update_state_from_response(
                 updated_state["chronicity_answer"] = "acute"
 
         elif last_question == "chronicity_filter":
-            # Check for explicit yes/no
             if said_no(user_message):
                 updated_state["chronicity_answer"] = "no"
             elif said_yes(user_message):
                 updated_state["chronicity_answer"] = "yes"
                 updated_state["module"] = 3
-            # Also check for detailed affirmative answers mentioning interference/difficulty
             elif any(word in user_message.lower() for word in [
                 "affects", "interfere", "difficult", "hard", "struggle", 
                 "can't", "cannot", "challenging", "problem", "trouble",

@@ -1,19 +1,10 @@
-"""
-AI Data Extractor for Pain Assessment
-Uses GPT-4o-mini to understand and extract structured data from patient messages
-"""
-
 import json
-from typing import Dict, Any, Optional, Tuple
+from typing import Dict, Any, Tuple
 from openai import OpenAI
 from app.core.config import settings
 
 
 class AIDataExtractor:
-    """
-    Extracts structured pain assessment data from patient messages using AI
-    """
-    
     def __init__(self, language: str = "pt"):
         self.language = language
         self.client = OpenAI(api_key=settings.openai_api_key)
@@ -25,11 +16,6 @@ class AIDataExtractor:
         field_name: str,
         conversation_context: str = ""
     ) -> Tuple[Any, float]:
-        """
-        Extract specific field data from user message
-        
-        Returns: (extracted_value, confidence_score)
-        """
         
         extraction_prompts = {
             "location": """Extract the BODY LOCATION where the patient feels pain.
@@ -124,9 +110,6 @@ Response format:
         user_message: str,
         current_field: str
     ) -> Dict[str, Any]:
-        """
-        Analyze user message to understand intent and extract relevant data
-        """
         
         prompt = f"""Analyze this patient message for pain assessment.
 
@@ -178,11 +161,7 @@ Return as JSON:
         self,
         conversation_history: list
     ) -> Dict[str, Any]:
-        """
-        Extract all assessment data from complete conversation
-        """
         
-        # Build conversation text
         conversation_text = "\n".join([
             f"{msg.get('role', 'user')}: {msg.get('content', '')}"
             for msg in conversation_history
@@ -234,9 +213,6 @@ Return comprehensive JSON with all found data:
         field: str,
         value: Any
     ) -> bool:
-        """
-        Validate that extracted data makes sense for the field
-        """
         
         validation_rules = {
             "location": lambda v: isinstance(v, str) and len(v) > 0,

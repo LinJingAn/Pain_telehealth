@@ -208,9 +208,7 @@ def update_conversation_state(session_id: int, state: Dict[str, Any]) -> bool:
 
 
 def delete_session(session_id: int) -> bool:
-    """Clear session conversation history and state, but keep the session alive"""
     with get_db_cursor() as cur:
-        # Clear all messages for this session
         cur.execute(
             """
             DELETE FROM chat_messages
@@ -219,7 +217,6 @@ def delete_session(session_id: int) -> bool:
             (session_id,),
         )
         
-        # Reset conversation state to empty
         cur.execute(
             """
             UPDATE chat_sessions
@@ -262,7 +259,6 @@ def get_conversation_history(session_id: int, limit: int = 10) -> List[Dict[str,
         )
 
         messages = cur.fetchall()
-        # Convert datetime objects to strings for JSON serialization
         result = []
         for msg in reversed(messages):
             msg_dict = dict(msg)
