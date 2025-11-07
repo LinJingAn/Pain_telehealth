@@ -13,6 +13,8 @@ from app.services.response_framework import (
 )
 from app.services.ai_data_extractor import AIDataExtractor
 from app.services.pain_profile_analyzer import PainProfileAnalyzer
+from app.services.conversational_norms_engine import ConversationalNormsEngine
+from app.services.chronicity_protocol import ChronicityProtocol, ChronicityStatus
 from app.schemas import (
     Message,
     SafetyEvent,
@@ -28,8 +30,13 @@ class ConversationOrchestrator:
         self.response_framework = ResponseFramework(language)
         self.data_extractor = AIDataExtractor(language)
         self.profile_analyzer = PainProfileAnalyzer(language)
+        self.norms_engine = ConversationalNormsEngine(language)
+        self.chronicity_protocol = ChronicityProtocol(language)
         self.conversation_id = str(uuid.uuid4())
         self.conversation_history = []
+        self.chronicity_assessed = False
+        self.awaiting_clarification = False  # Track if we just asked for clarification
+        self.location_answered = False  # Track if location question has been answered
     
     def process_message(
         self, 
@@ -50,6 +57,22 @@ class ConversationOrchestrator:
             return self._handle_safety_event(safety_event, user_message)
         
         current_state = self.state_machine.current_state
+        
+        # Check if we need chronicity assessment first (R4.1)
+        # Skip if:
+        # - User selected "Other..." (they need clarification first)
+        # - We just asked for clarification (need to process their answer first)
+        # - Location hasn't been answered yet (need to acknowledge their location answer first)
+        if (not self.chronicity_assessed 
+            and current_state == ConversationState.SEQ1_CAUSE_SPREAD
+            and not user_message.lower().strip() in ["other", "outro", "other...", "outro..."]
+            and not self.awaiting_clarification
+            and self.location_answered):
+            return self._handle_chronicity_assessment(user_message)
+        
+        # If we were waiting for clarification, reset the flag
+        if self.awaiting_clarification:
+            self.awaiting_clarification = False
         
         if current_state == ConversationState.GREETING:
             return self._handle_greeting(user_message)
@@ -96,6 +119,9 @@ class ConversationOrchestrator:
         
         self.state_machine.conversation_data["messages"].append(message.dict())
         
+        # Apply conversational norms to response
+        response_text = self._apply_norms(response_text, user_message)
+        
         return {
             "response": response_text,
             "quick_replies": quick_replies,
@@ -112,27 +138,127 @@ class ConversationOrchestrator:
     
     def _handle_greeting(self, user_message: str) -> Dict[str, Any]:
         
-        self.state_machine.transition(ConversationState.SEQ1_CAUSE_SPREAD)
+        # Check if user is asking general help question without mentioning pain
+        help_keywords = ["help", "ajuda", "can you", "você pode", "what can", "o que pode"]
         
-        response, quick_replies = self.response_framework.generate_response(
-            ConversationState.SEQ1_CAUSE_SPREAD,
-            user_message,
-            self.state_machine.diagnostic.sequences,
-            "location"
-        )
+        # Comprehensive pain and condition detection
+        pain_keywords = [
+            "pain", "dor", "hurt", "ache", "discomfort", "desconforto",
+            "allodynia", "hyperalgesia", "neuralgia", "syndrome", "síndrome",
+            "fibromyalgia", "fibromialgia", "burning", "queimação",
+            "sharp", "aguda", "chronic", "crônica", "neuropathic", "neuropática"
+        ]
         
-        return {
-            "response": response,
-            "quick_replies": quick_replies,
-            "state": ConversationStateEnum.SEQ1_CAUSE_SPREAD,
-            "progress": self.state_machine.get_state_progress()
-        }
+        # Check if user is describing a condition ("I have...", "I suffer from...")
+        condition_phrases = ["i have", "i have a", "i have an", "eu tenho", "sofro de", "i suffer"]
+        
+        has_help_query = any(kw in user_message.lower() for kw in help_keywords)
+        has_pain_mention = any(kw in user_message.lower() for kw in pain_keywords)
+        has_condition_description = any(phrase in user_message.lower() for phrase in condition_phrases)
+        
+        if has_help_query and not has_pain_mention:
+            # User is asking what we can help with, not mentioning pain yet
+            if self.language == "en":
+                response = (
+                    "I can help you understand and manage chronic pain by exploring its patterns and causes. "
+                    "Are you currently experiencing pain that you'd like to discuss?"
+                )
+                quick_replies = [
+                    {"id": "yes_pain", "text": "Yes, I have pain"},
+                    {"id": "learn_more", "text": "Just learning"},
+                    {"id": "not_sure", "text": "Not sure yet"}
+                ]
+            else:
+                response = (
+                    "Posso ajudá-lo a entender e gerenciar dor crônica explorando seus padrões e causas. "
+                    "Você está sentindo alguma dor que gostaria de discutir?"
+                )
+                quick_replies = [
+                    {"id": "yes_pain", "text": "Sim, tenho dor"},
+                    {"id": "learn_more", "text": "Apenas aprendendo"},
+                    {"id": "not_sure", "text": "Ainda não sei"}
+                ]
+            
+            return {
+                "response": response,
+                "quick_replies": quick_replies,
+                "state": ConversationStateEnum.GREETING,
+                "progress": self.state_machine.get_state_progress()
+            }
+        
+        # Check if user actually mentioned pain or described a condition before starting assessment
+        if has_pain_mention or has_condition_description or user_message.lower().strip() in ["yes", "sim", "yes, i have pain", "sim, tenho dor", "yes, i have pain.", "i have pain", "i have pain.", "tenho dor", "tenho dor."]:
+            # User mentioned pain or confirmed they have pain - start assessment
+            self.state_machine.transition(ConversationState.SEQ1_CAUSE_SPREAD)
+            
+            response, quick_replies = self.response_framework.generate_response(
+                ConversationState.SEQ1_CAUSE_SPREAD,
+                user_message,
+                self.state_machine.diagnostic.sequences,
+                "location"
+            )
+            
+            # Apply conversational norms to response
+            response = self._apply_norms(response, user_message)
+            
+            return {
+                "response": response,
+                "quick_replies": quick_replies,
+                "state": ConversationStateEnum.SEQ1_CAUSE_SPREAD,
+                "progress": self.state_machine.get_state_progress()
+            }
+        else:
+            # User hasn't mentioned pain or condition yet - stay in greeting
+            # But acknowledge what they said if it's not just a help query
+            if self.language == "en":
+                if len(user_message.strip()) > 3 and not has_help_query:
+                    response = f"I understand. I specialize in chronic pain management. Are you experiencing any pain or discomfort you'd like to discuss?"
+                else:
+                    response = "I can help you understand and manage chronic pain. Are you experiencing any pain you'd like to discuss?"
+                quick_replies = [
+                    {"id": "yes_pain", "text": "Yes, I have pain"},
+                    {"id": "learn_more", "text": "Just learning"},
+                    {"id": "not_sure", "text": "Not sure yet"}
+                ]
+            else:
+                if len(user_message.strip()) > 3 and not has_help_query:
+                    response = f"Entendo. Sou especializado em gerenciamento de dor crônica. Você está sentindo alguma dor ou desconforto que gostaria de discutir?"
+                else:
+                    response = "Posso ajudá-lo a entender e gerenciar dor crônica. Você está sentindo alguma dor que gostaria de discutir?"
+                quick_replies = [
+                    {"id": "yes_pain", "text": "Sim, tenho dor"},
+                    {"id": "learn_more", "text": "Apenas aprendendo"},
+                    {"id": "not_sure", "text": "Ainda não sei"}
+                ]
+            
+            return {
+                "response": response,
+                "quick_replies": quick_replies,
+                "state": ConversationStateEnum.GREETING,
+                "progress": self.state_machine.get_state_progress()
+            }
     
     def _handle_sequence_1(self, user_message: str) -> Dict[str, Any]:
         
         next_field = self.state_machine.diagnostic.get_next_required_field("sequence_1")
         
+        # Check if user selected "Other..." and handle it
+        if self.response_framework.ai_engine.handle_other_selection(user_message, next_field):
+            # Ask for clarification without processing the answer
+            self.awaiting_clarification = True
+            response = self._get_other_clarification_response(next_field)
+            return {
+                "response": response,
+                "quick_replies": [],  # No quick replies when asking for clarification
+                "state": ConversationState.SEQ1_CAUSE_SPREAD.value,
+                "awaiting_clarification": True
+            }
+        
         self._process_user_answer("sequence_1", user_message)
+        
+        # Mark that location has been answered (for first field in sequence_1)
+        if next_field == "location" or len(self.state_machine.diagnostic.sequences.get("sequence_1", {})) > 0:
+            self.location_answered = True
         
         if self.state_machine.diagnostic.is_sequence_complete("sequence_1"):
             self.state_machine.transition(ConversationState.SEQ2_HYPERSENSITIVITY)
@@ -157,6 +283,19 @@ class ConversationOrchestrator:
         }
     
     def _handle_sequence_2(self, user_message: str) -> Dict[str, Any]:        
+        next_field = self.state_machine.diagnostic.get_next_required_field("sequence_2")
+        
+        # Check if user selected "Other..." and handle it
+        if self.response_framework.ai_engine.handle_other_selection(user_message, next_field):
+            self.awaiting_clarification = True
+            response = self._get_other_clarification_response(next_field)
+            return {
+                "response": response,
+                "quick_replies": [],  # No quick replies when asking for clarification
+                "state": ConversationState.SEQ2_HYPERSENSITIVITY.value,
+                "awaiting_clarification": True
+            }
+        
         self._process_user_answer("sequence_2", user_message)
         
         if self.state_machine.diagnostic.is_sequence_complete("sequence_2"):
@@ -182,6 +321,19 @@ class ConversationOrchestrator:
         }
     
     def _handle_sequence_3(self, user_message: str) -> Dict[str, Any]:  
+        next_field = self.state_machine.diagnostic.get_next_required_field("sequence_3")
+        
+        # Check if user selected "Other..." and handle it
+        if self.response_framework.ai_engine.handle_other_selection(user_message, next_field):
+            self.awaiting_clarification = True
+            response = self._get_other_clarification_response(next_field)
+            return {
+                "response": response,
+                "quick_replies": [],  # No quick replies when asking for clarification
+                "state": ConversationState.SEQ3_MODULATION.value,
+                "awaiting_clarification": True
+            }
+        
         self._process_user_answer("sequence_3", user_message)
         
         if self.state_machine.diagnostic.is_sequence_complete("sequence_3"):
@@ -285,11 +437,133 @@ class ConversationOrchestrator:
         response = "I'm sorry, something went wrong. Let's start over."
         self.state_machine = reset_state_machine(self.language)
         
+        # Apply conversational norms
+        response = self._apply_norms(response, user_message)
+        
         return {
             "response": response,
             "quick_replies": [],
             "state": ConversationStateEnum.GREETING
         }
+    
+    def _handle_chronicity_assessment(self, user_message: str) -> Dict[str, Any]:
+        """
+        Handle R4.1 Chronicity Determination Protocol
+        """
+        
+        # If this is the start and user just says they have pain, start chronicity
+        if user_message.lower() in ["i have pain", "pain", "yes", "yes, i have pain"]:
+            # Start chronicity assessment
+            pass
+        # Process previous answer if not first question
+        elif self.chronicity_protocol.assessment_data["current_question"] > 1 or user_message:
+            if user_message:
+                status = self.chronicity_protocol.process_answer(user_message)
+                
+                # Check if assessment is complete
+                if self.chronicity_protocol.is_complete():
+                    self.chronicity_assessed = True
+                    result_message = self.chronicity_protocol.get_result_message()
+                    
+                    # Store chronicity status
+                    self.state_machine.conversation_data["chronicity_status"] = status.value
+                    
+                    # If non-chronic, suggest medical consultation
+                    if status == ChronicityStatus.NON_CHRONIC:
+                        return {
+                            "response": result_message,
+                            "quick_replies": [
+                                {"id": "doctor", "text": "Contact doctor" if self.language == "en" else "Contatar médico"},
+                                {"id": "continue", "text": "Continue anyway" if self.language == "en" else "Continuar mesmo assim"}
+                            ],
+                            "state": ConversationStateEnum.SEQ1_CAUSE_SPREAD,
+                            "chronicity": status.value
+                        }
+                    
+                    # If chronic, continue with assessment + explanation
+                    else:
+                        # Add explanatory parenthesis (R17.1)
+                        explanation = self.norms_engine.get_questioning_explanation()
+                        combined_response = f"{result_message}\n\n{explanation}"
+                        
+                        # Continue to regular assessment
+                        next_field = self.state_machine.diagnostic.get_next_required_field("sequence_1")
+                        continuation, quick_replies = self.response_framework.generate_response(
+                            ConversationState.SEQ1_CAUSE_SPREAD,
+                            "",
+                            self.state_machine.diagnostic.sequences,
+                            next_field
+                        )
+                        
+                        combined_response = f"{combined_response}\n\n{continuation}"
+                        
+                        return {
+                            "response": self._apply_norms(combined_response, user_message),
+                            "quick_replies": quick_replies,
+                            "state": ConversationStateEnum.SEQ1_CAUSE_SPREAD,
+                            "chronicity": status.value
+                        }
+        
+        # Get next chronicity question
+        question, quick_replies = self.chronicity_protocol.get_current_question()
+        
+        if question:
+            # Apply conversational norms
+            question = self._apply_norms(question, user_message)
+            
+            return {
+                "response": question,
+                "quick_replies": [{"id": f"chr_{i}", "text": text} for i, text in enumerate(quick_replies)],
+                "state": ConversationStateEnum.SEQ1_CAUSE_SPREAD,
+                "chronicity_assessment": True
+            }
+        
+        # Fallback to regular sequence if something goes wrong
+        self.chronicity_assessed = True
+        return self._handle_sequence_1(user_message)
+    
+    def _get_other_clarification_response(self, field: str) -> str:
+        """Get clarification response when user selects 'Other...'"""
+        
+        if self.language == "en":
+            field_clarifications = {
+                "location": "Could you describe specifically where you're feeling discomfort?",
+                "onset": "Could you describe how your pain started?",
+                "duration": "Could you tell me how long you've been experiencing this?",
+                "quality": "Could you describe what your pain feels like?",
+                "triggers": "Could you describe what triggers your pain?",
+                "relief_factors": "Could you describe what helps with your pain?"
+            }
+            return field_clarifications.get(field, f"Could you provide more details about {field}?")
+        else:
+            field_clarifications = {
+                "location": "Você poderia descrever especificamente onde está sentindo desconforto?",
+                "onset": "Você poderia descrever como sua dor começou?",
+                "duration": "Você poderia me dizer há quanto tempo está sentindo isso?",
+                "quality": "Você poderia descrever como é sua dor?",
+                "triggers": "Você poderia descrever o que desencadeia sua dor?",
+                "relief_factors": "Você poderia descrever o que ajuda com sua dor?"
+            }
+            return field_clarifications.get(field, f"Você poderia fornecer mais detalhes sobre {field}?")
+    
+    def _apply_norms(self, response: str, user_input: str = "") -> str:
+        """
+        Apply conversational norms to any response
+        """
+        
+        # Build context for norms engine
+        context = {
+            "conversation_history": self.conversation_history,
+            "current_state": self.state_machine.current_state.value,
+            "collected_data": self.state_machine.conversation_data
+        }
+        
+        # Apply conversational norms
+        return self.norms_engine.apply_conversational_norms(
+            response,
+            user_input,
+            context
+        )
     
     def _process_user_answer(self, sequence_name: str, user_message: str):
         
