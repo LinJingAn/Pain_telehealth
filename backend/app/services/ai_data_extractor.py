@@ -3,7 +3,6 @@ from typing import Dict, Any, Tuple
 from openai import OpenAI
 from app.core.config import settings
 
-
 class AIDataExtractor:
     def __init__(self, language: str = "pt"):
         self.language = language
@@ -66,7 +65,7 @@ IMPORTANT:
 - Use confidence score 0.0-1.0 based on clarity
 - Consider the conversation context if provided
 
-Response format:
+You must respond in valid JSON format with this structure:
 {{
     "value": <extracted_value>,
     "confidence": <0.0-1.0>,
@@ -234,6 +233,5 @@ Return comprehensive JSON with all found data:
             return validator(value)
         except:
             return False
-
 
 __all__ = ["AIDataExtractor"]

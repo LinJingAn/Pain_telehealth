@@ -1,16 +1,9 @@
-#!/usr/bin/env python3
-"""
-Upload Treatment Cards to Unified Vector Database
-Loads treatment cards from CSV and stores in vector database
-"""
-
 import asyncio
 import os
 import sys
 import csv
 from dotenv import load_dotenv
 
-# Load environment variables
 load_dotenv()
 
 backend_dir = os.path.dirname(os.path.abspath(__file__))
@@ -20,17 +13,6 @@ from app.services.vector_knowledge_base import get_knowledge_base
 
 
 async def upload_treatment_cards_from_csv(csv_path: str, kb):
-    """
-    Upload treatment cards from CSV file to unified vector database
-    
-    Args:
-        csv_path: Path to CSV file with treatment cards
-        kb: VectorKnowledgeBase instance
-    
-    Returns:
-        int: Number of cards uploaded
-    """
-    
     print(f"\n📋 Loading treatment cards from: {os.path.basename(csv_path)}")
     print("-" * 60)
     
@@ -50,7 +32,6 @@ async def upload_treatment_cards_from_csv(csv_path: str, kb):
         async with kb.pool.acquire() as conn:
             for card in cards:
                 try:
-                    # Extract card data (flexible column names)
                     card_id = (
                         card.get("card_id") or
                         card.get("CARTAO_ID") or
@@ -76,7 +57,6 @@ async def upload_treatment_cards_from_csv(csv_path: str, kb):
                     pergunta_b = card.get("PERGUNTA_GUIA_B") or card.get("pergunta_guia_b") or ""
                     metas = card.get("METAS_SMART") or card.get("metas_smart") or ""
                     
-                    # Create comprehensive content
                     content = f"""
 Treatment Protocol: {tratamento}
 
@@ -96,14 +76,11 @@ Guiding Question B: {pergunta_b}
 SMART Goals:
 {metas}
 """.strip()
-                    
-                    # Create title
+
                     title = f"{card_id}: {tratamento}" if tratamento else card_id
                     
-                    # Generate embedding
                     embedding = kb.generate_embedding(content)
                     
-                    # Store in pain_knowledge
                     await conn.execute('''
                         INSERT INTO pain_knowledge 
                         (category, subcategory, title, content, metadata, embedding)
@@ -134,14 +111,11 @@ SMART Goals:
         return 0
 
 
-async def main():
-    """Main upload process"""
-    
+async def main():    
     print("=" * 70)
     print("TREATMENT CARDS UPLOAD TO UNIFIED VECTOR DATABASE")
     print("=" * 70)
     
-    # Default CSV paths
     utils_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "utils")
     data_dir = os.path.join(utils_dir, "data", "treatment_cards")
     
@@ -150,18 +124,15 @@ async def main():
         "cartoes_tratamento_mestra.csv",
         "treatment_cards.csv",
     ]
-    
-    # Find CSV file
+
     csv_path = None
     
     if len(sys.argv) >= 2:
-        # Use provided path
         csv_path = sys.argv[1]
         if not os.path.exists(csv_path):
             print(f"❌ File not found: {csv_path}")
             return 1
     else:
-        # Search default locations
         for csv_file in csv_files:
             full_path = os.path.join(data_dir, csv_file)
             if os.path.exists(full_path):
@@ -184,15 +155,12 @@ async def main():
     print(f"\n📁 CSV File: {os.path.basename(csv_path)}\n")
     
     try:
-        # Initialize knowledge base
         print("🔌 Connecting to unified vector database...")
         kb = await get_knowledge_base()
         print("✅ Connected\n")
         
-        # Upload cards
         count = await upload_treatment_cards_from_csv(csv_path, kb)
         
-        # Close connection
         await kb.close()
         
         if count > 0:

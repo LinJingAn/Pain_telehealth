@@ -1,6 +1,5 @@
 from typing import List
 
-
 def chunk_text(
     text: str, chunk_size: int = 500, overlap: int = 50, separator: str = "\n"
 ) -> List[str]:
@@ -48,7 +47,6 @@ def chunk_text(
 
     return chunks
 
-
 def chunk_by_sentences(
     text: str, max_chunk_size: int = 500, overlap_sentences: int = 1
 ) -> List[str]:
@@ -93,7 +91,6 @@ def chunk_by_sentences(
         chunks.append(" ".join(current_chunk))
 
     return chunks
-
 
 def chunk_by_paragraphs(
     text: str, max_chunk_size: int = 1000, overlap: int = 100

@@ -16,25 +16,20 @@ from app.core.database import (
 from app.services.email_service import send_otp_email, send_welcome_email
 from app.core.config import settings
 
-
 router = APIRouter(prefix="/auth", tags=["authentication"])
-
 
 class SendOTPRequest(BaseModel):
     email: EmailStr
     language: Optional[str] = "pt"
 
-
 class VerifyOTPRequest(BaseModel):
     email: EmailStr
     otp_code: str
-
 
 class OTPResponse(BaseModel):
     message: str
     email: str
     expires_in_minutes: int
-
 
 class SessionStartResponse(BaseModel):
     user_id: str
@@ -43,18 +38,15 @@ class SessionStartResponse(BaseModel):
     email_verified: bool
     message: str
 
-
 class UserResponse(BaseModel):
     user_id: str
     email: str
     email_verified: bool
     created_at: str
 
-
 class HistoryResponse(BaseModel):
     session_id: Optional[int]
     messages: List[Dict[str, Any]]
-
 
 @router.post("/send-otp", response_model=OTPResponse)
 def send_otp(request: SendOTPRequest):
@@ -87,7 +79,6 @@ def send_otp(request: SendOTPRequest):
     except Exception as e:
         print(f"❌ Error sending OTP: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to send OTP: {str(e)}")
-
 
 @router.post("/verify-otp", response_model=SessionStartResponse)
 def verify_otp(request: VerifyOTPRequest):
@@ -125,11 +116,9 @@ def verify_otp(request: VerifyOTPRequest):
         print(f"❌ Error verifying OTP: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to verify OTP: {str(e)}")
 
-
 @router.post("/resend-otp", response_model=OTPResponse)
 def resend_otp(request: SendOTPRequest):
     return send_otp(request)
-
 
 @router.post("/session", response_model=SessionStartResponse)
 def start_session_with_email(request: SendOTPRequest):
@@ -168,7 +157,6 @@ def start_session_with_email(request: SendOTPRequest):
             status_code=500, detail=f"Failed to start session: {str(e)}"
         )
 
-
 @router.get("/history/{session_id}", response_model=HistoryResponse)
 def get_history(session_id: int):
     try:
@@ -179,7 +167,6 @@ def get_history(session_id: int):
     except Exception as e:
         print(f"❌ Error getting history: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to get history: {str(e)}")
-
 
 @router.delete("/session/{session_id}")
 def delete_session_endpoint(session_id: int):
@@ -198,7 +185,6 @@ def delete_session_endpoint(session_id: int):
         raise HTTPException(
             status_code=500, detail=f"Failed to delete session: {str(e)}"
         )
-
 
 @router.get("/user/{user_id}", response_model=UserResponse)
 def get_user_info(user_id: str):
@@ -220,7 +206,6 @@ def get_user_info(user_id: str):
     except Exception as e:
         print(f"❌ Error getting user: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to get user: {str(e)}")
-
 
 @router.get("/health")
 def auth_health_check():

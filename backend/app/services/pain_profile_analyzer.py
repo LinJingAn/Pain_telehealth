@@ -4,7 +4,6 @@ import asyncio
 from openai import OpenAI
 from app.core.config import settings
 
-
 class PainProfileAnalyzer:
     
     def __init__(self, language: str = "pt"):
@@ -591,6 +590,5 @@ Based on your profile, we recommend focusing on multimodal management strategies
 2. Monitor your symptoms daily
 3. Gradually implement recommended strategies
 """
-
 
 __all__ = ["PainProfileAnalyzer"]

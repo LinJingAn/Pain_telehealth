@@ -2,7 +2,6 @@ from typing import Dict, List, Any, Optional
 from datetime import datetime
 import json
 
-
 class PainProfileGenerator:
     def __init__(self):
         self.profile_data = None
@@ -332,9 +331,7 @@ The suggested self-management strategies are complementary and should be discuss
 
         return json_str
 
-
 _profile_generator_instance = None
-
 
 def get_profile_generator() -> PainProfileGenerator:
     global _profile_generator_instance

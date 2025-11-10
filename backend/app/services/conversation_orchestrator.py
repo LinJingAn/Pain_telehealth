@@ -3,7 +3,9 @@ import uuid
 from datetime import datetime
 
 from app.services.conversation_state_machine import (
-    ConversationState,
+    ConversationState, 
+    ConversationStateMachine,
+    QuickReplyGenerator,
     get_state_machine,
     reset_state_machine
 )
@@ -15,13 +17,13 @@ from app.services.ai_data_extractor import AIDataExtractor
 from app.services.pain_profile_analyzer import PainProfileAnalyzer
 from app.services.conversational_norms_engine import ConversationalNormsEngine
 from app.services.chronicity_protocol import ChronicityProtocol, ChronicityStatus
+from app.services.answer_validator import AnswerValidator
 from app.schemas import (
     Message,
     SafetyEvent,
     ConversationStateEnum,
     MessageRole
 )
-
 
 class ConversationOrchestrator:
     def __init__(self, language: str = "pt"):
@@ -32,17 +34,27 @@ class ConversationOrchestrator:
         self.profile_analyzer = PainProfileAnalyzer(language)
         self.norms_engine = ConversationalNormsEngine(language)
         self.chronicity_protocol = ChronicityProtocol(language)
+        self.answer_validator = AnswerValidator(language)
         self.conversation_id = str(uuid.uuid4())
         self.conversation_history = []
         self.chronicity_assessed = False
-        self.awaiting_clarification = False  # Track if we just asked for clarification
-        self.location_answered = False  # Track if location question has been answered
+        self.awaiting_clarification = False
+        self.location_answered = False
     
     def process_message(
         self, 
         user_message: str, 
         session_data: Dict[str, Any] = None
     ) -> Dict[str, Any]:
+        
+        if not user_message:
+            current_state = self.state_machine.current_state
+            return {
+                "response": "I didn't receive your message. Could you please try again?",
+                "quick_replies": [],
+                "state": current_state.value,
+                "error": "Empty or None message"
+            }
 
         if user_message:
             self.conversation_history.append({
@@ -58,19 +70,21 @@ class ConversationOrchestrator:
         
         current_state = self.state_machine.current_state
         
-        # Check if we need chronicity assessment first (R4.1)
-        # Skip if:
-        # - User selected "Other..." (they need clarification first)
-        # - We just asked for clarification (need to process their answer first)
-        # - Location hasn't been answered yet (need to acknowledge their location answer first)
+        uncertainty_phrases = [
+            "i don't know", "i dont know", "não sei", "not sure",
+            "not clear", "i'm not clear", "unclear", "confused",
+            "don't understand", "what do you mean"
+        ]
+        is_uncertainty = any(phrase in user_message.lower().strip() for phrase in uncertainty_phrases)
+        
         if (not self.chronicity_assessed 
             and current_state == ConversationState.SEQ1_CAUSE_SPREAD
             and not user_message.lower().strip() in ["other", "outro", "other...", "outro..."]
             and not self.awaiting_clarification
-            and self.location_answered):
+            and self.location_answered
+            and not is_uncertainty):
             return self._handle_chronicity_assessment(user_message)
         
-        # If we were waiting for clarification, reset the flag
         if self.awaiting_clarification:
             self.awaiting_clarification = False
         
@@ -119,7 +133,6 @@ class ConversationOrchestrator:
         
         self.state_machine.conversation_data["messages"].append(message.dict())
         
-        # Apply conversational norms to response
         response_text = self._apply_norms(response_text, user_message)
         
         return {
@@ -138,10 +151,11 @@ class ConversationOrchestrator:
     
     def _handle_greeting(self, user_message: str) -> Dict[str, Any]:
         
-        # Check if user is asking general help question without mentioning pain
+        if not user_message:
+            user_message = ""
+        
         help_keywords = ["help", "ajuda", "can you", "você pode", "what can", "o que pode"]
         
-        # Comprehensive pain and condition detection
         pain_keywords = [
             "pain", "dor", "hurt", "ache", "discomfort", "desconforto",
             "allodynia", "hyperalgesia", "neuralgia", "syndrome", "síndrome",
@@ -149,7 +163,6 @@ class ConversationOrchestrator:
             "sharp", "aguda", "chronic", "crônica", "neuropathic", "neuropática"
         ]
         
-        # Check if user is describing a condition ("I have...", "I suffer from...")
         condition_phrases = ["i have", "i have a", "i have an", "eu tenho", "sofro de", "i suffer"]
         
         has_help_query = any(kw in user_message.lower() for kw in help_keywords)
@@ -157,7 +170,6 @@ class ConversationOrchestrator:
         has_condition_description = any(phrase in user_message.lower() for phrase in condition_phrases)
         
         if has_help_query and not has_pain_mention:
-            # User is asking what we can help with, not mentioning pain yet
             if self.language == "en":
                 response = (
                     "I can help you understand and manage chronic pain by exploring its patterns and causes. "
@@ -186,9 +198,7 @@ class ConversationOrchestrator:
                 "progress": self.state_machine.get_state_progress()
             }
         
-        # Check if user actually mentioned pain or described a condition before starting assessment
         if has_pain_mention or has_condition_description or user_message.lower().strip() in ["yes", "sim", "yes, i have pain", "sim, tenho dor", "yes, i have pain.", "i have pain", "i have pain.", "tenho dor", "tenho dor."]:
-            # User mentioned pain or confirmed they have pain - start assessment
             self.state_machine.transition(ConversationState.SEQ1_CAUSE_SPREAD)
             
             response, quick_replies = self.response_framework.generate_response(
@@ -198,7 +208,6 @@ class ConversationOrchestrator:
                 "location"
             )
             
-            # Apply conversational norms to response
             response = self._apply_norms(response, user_message)
             
             return {
@@ -208,8 +217,6 @@ class ConversationOrchestrator:
                 "progress": self.state_machine.get_state_progress()
             }
         else:
-            # User hasn't mentioned pain or condition yet - stay in greeting
-            # But acknowledge what they said if it's not just a help query
             if self.language == "en":
                 if len(user_message.strip()) > 3 and not has_help_query:
                     response = f"I understand. I specialize in chronic pain management. Are you experiencing any pain or discomfort you'd like to discuss?"
@@ -242,21 +249,27 @@ class ConversationOrchestrator:
         
         next_field = self.state_machine.diagnostic.get_next_required_field("sequence_1")
         
-        # Check if user selected "Other..." and handle it
+        if self._check_uncertainty_response(user_message):
+            response = self._handle_uncertainty_response(user_message, next_field)
+            return response
+        
         if self.response_framework.ai_engine.handle_other_selection(user_message, next_field):
-            # Ask for clarification without processing the answer
             self.awaiting_clarification = True
             response = self._get_other_clarification_response(next_field)
             return {
                 "response": response,
-                "quick_replies": [],  # No quick replies when asking for clarification
+                "quick_replies": [],
                 "state": ConversationState.SEQ1_CAUSE_SPREAD.value,
                 "awaiting_clarification": True
             }
         
+        is_valid, detected_type, clarification = self.answer_validator.validate_answer(user_message, next_field)
+        if not is_valid:
+            response = self._handle_mismatched_answer(user_message, next_field, clarification)
+            return response
+        
         self._process_user_answer("sequence_1", user_message)
         
-        # Mark that location has been answered (for first field in sequence_1)
         if next_field == "location" or len(self.state_machine.diagnostic.sequences.get("sequence_1", {})) > 0:
             self.location_answered = True
         
@@ -285,16 +298,24 @@ class ConversationOrchestrator:
     def _handle_sequence_2(self, user_message: str) -> Dict[str, Any]:        
         next_field = self.state_machine.diagnostic.get_next_required_field("sequence_2")
         
-        # Check if user selected "Other..." and handle it
+        if self._check_uncertainty_response(user_message):
+            response = self._handle_uncertainty_response(user_message, next_field)
+            return response
+        
         if self.response_framework.ai_engine.handle_other_selection(user_message, next_field):
             self.awaiting_clarification = True
             response = self._get_other_clarification_response(next_field)
             return {
                 "response": response,
-                "quick_replies": [],  # No quick replies when asking for clarification
+                "quick_replies": [],
                 "state": ConversationState.SEQ2_HYPERSENSITIVITY.value,
                 "awaiting_clarification": True
             }
+        
+        is_valid, detected_type, clarification = self.answer_validator.validate_answer(user_message, next_field)
+        if not is_valid:
+            response = self._handle_mismatched_answer(user_message, next_field, clarification)
+            return response
         
         self._process_user_answer("sequence_2", user_message)
         
@@ -323,16 +344,24 @@ class ConversationOrchestrator:
     def _handle_sequence_3(self, user_message: str) -> Dict[str, Any]:  
         next_field = self.state_machine.diagnostic.get_next_required_field("sequence_3")
         
-        # Check if user selected "Other..." and handle it
+        if self._check_uncertainty_response(user_message):
+            response = self._handle_uncertainty_response(user_message, next_field)
+            return response
+        
         if self.response_framework.ai_engine.handle_other_selection(user_message, next_field):
             self.awaiting_clarification = True
             response = self._get_other_clarification_response(next_field)
             return {
                 "response": response,
-                "quick_replies": [],  # No quick replies when asking for clarification
+                "quick_replies": [],
                 "state": ConversationState.SEQ3_MODULATION.value,
                 "awaiting_clarification": True
             }
+        
+        is_valid, detected_type, clarification = self.answer_validator.validate_answer(user_message, next_field)
+        if not is_valid:
+            response = self._handle_mismatched_answer(user_message, next_field, clarification)
+            return response
         
         self._process_user_answer("sequence_3", user_message)
         
@@ -399,6 +428,9 @@ class ConversationOrchestrator:
     
     def _handle_education_consent(self, user_message: str) -> Dict[str, Any]:
         
+        if not user_message:
+            user_message = ""
+        
         user_msg_lower = user_message.lower()
         
         if any(word in user_msg_lower for word in ["sim", "yes", "quero", "want"]):
@@ -419,6 +451,9 @@ class ConversationOrchestrator:
     
     def _handle_safety_return(self, user_message: str) -> Dict[str, Any]:
         
+        if not user_message:
+            user_message = ""
+        
         safe_keywords = ["ok", "melhor", "better", "continue", "continuar"]
         
         if any(keyword in user_message.lower() for keyword in safe_keywords):
@@ -437,7 +472,6 @@ class ConversationOrchestrator:
         response = "I'm sorry, something went wrong. Let's start over."
         self.state_machine = reset_state_machine(self.language)
         
-        # Apply conversational norms
         response = self._apply_norms(response, user_message)
         
         return {
@@ -451,24 +485,21 @@ class ConversationOrchestrator:
         Handle R4.1 Chronicity Determination Protocol
         """
         
-        # If this is the start and user just says they have pain, start chronicity
+        if not user_message:
+            user_message = ""
+        
         if user_message.lower() in ["i have pain", "pain", "yes", "yes, i have pain"]:
-            # Start chronicity assessment
             pass
-        # Process previous answer if not first question
         elif self.chronicity_protocol.assessment_data["current_question"] > 1 or user_message:
             if user_message:
                 status = self.chronicity_protocol.process_answer(user_message)
                 
-                # Check if assessment is complete
                 if self.chronicity_protocol.is_complete():
                     self.chronicity_assessed = True
                     result_message = self.chronicity_protocol.get_result_message()
                     
-                    # Store chronicity status
                     self.state_machine.conversation_data["chronicity_status"] = status.value
                     
-                    # If non-chronic, suggest medical consultation
                     if status == ChronicityStatus.NON_CHRONIC:
                         return {
                             "response": result_message,
@@ -480,13 +511,10 @@ class ConversationOrchestrator:
                             "chronicity": status.value
                         }
                     
-                    # If chronic, continue with assessment + explanation
                     else:
-                        # Add explanatory parenthesis (R17.1)
                         explanation = self.norms_engine.get_questioning_explanation()
                         combined_response = f"{result_message}\n\n{explanation}"
                         
-                        # Continue to regular assessment
                         next_field = self.state_machine.diagnostic.get_next_required_field("sequence_1")
                         continuation, quick_replies = self.response_framework.generate_response(
                             ConversationState.SEQ1_CAUSE_SPREAD,
@@ -504,11 +532,9 @@ class ConversationOrchestrator:
                             "chronicity": status.value
                         }
         
-        # Get next chronicity question
         question, quick_replies = self.chronicity_protocol.get_current_question()
         
         if question:
-            # Apply conversational norms
             question = self._apply_norms(question, user_message)
             
             return {
@@ -518,7 +544,6 @@ class ConversationOrchestrator:
                 "chronicity_assessment": True
             }
         
-        # Fallback to regular sequence if something goes wrong
         self.chronicity_assessed = True
         return self._handle_sequence_1(user_message)
     
@@ -551,14 +576,12 @@ class ConversationOrchestrator:
         Apply conversational norms to any response
         """
         
-        # Build context for norms engine
         context = {
             "conversation_history": self.conversation_history,
             "current_state": self.state_machine.current_state.value,
             "collected_data": self.state_machine.conversation_data
         }
         
-        # Apply conversational norms
         return self.norms_engine.apply_conversational_norms(
             response,
             user_input,
@@ -610,6 +633,66 @@ class ConversationOrchestrator:
                     f"{next_field}_notes", 
                     intent["additional_info"]
                 )
+    
+    def _check_uncertainty_response(self, user_message: str) -> bool:
+        """Check if user is expressing uncertainty about the question"""
+        
+        if not user_message:
+            return False
+        
+        uncertainty_phrases = [
+            "i don't know", "i dont know", "não sei", "nao sei",
+            "not sure", "não tenho certeza", "nao tenho certeza",
+            "i'm not sure", "unsure", "uncertain",
+            "not clear", "i'm not clear", "im not clear", "unclear",
+            "don't understand", "dont understand", "confused", "not following",
+            "what do you mean", "i don't get it", "don't get it",
+            "hard to say", "difficult to say", "can't remember",
+            "don't remember", "não lembro", "nao lembro",
+            "não entendo", "não compreendo"
+        ]
+        
+        user_msg_lower = user_message.lower().strip()
+        return any(phrase in user_msg_lower for phrase in uncertainty_phrases)
+    
+    def _handle_uncertainty_response(self, user_message: str, next_field: str) -> Dict[str, Any]:
+        """Handle when user says 'I don't know' or expresses uncertainty"""
+        
+        current_state = self.state_machine.current_state
+        
+        response, quick_replies = self.response_framework.generate_response(
+            current_state,
+            user_message,
+            self.state_machine.diagnostic.sequences,
+            next_field
+        )
+        
+        response = self._apply_norms(response, user_message)
+        
+        return {
+            "response": response,
+            "quick_replies": quick_replies,
+            "state": current_state.value,
+            "progress": self.state_machine.get_state_progress(),
+            "handling_uncertainty": True
+        }
+    
+    def _handle_mismatched_answer(self, user_message: str, next_field: str, clarification: str) -> Dict[str, Any]:
+        """Handle when user answers a different question than asked"""
+        
+        current_state = self.state_machine.current_state
+        
+        clarification = self._apply_norms(clarification, user_message)
+        
+        quick_replies = QuickReplyGenerator.get_quick_replies(current_state, next_field, self.language)
+        
+        return {
+            "response": clarification,
+            "quick_replies": quick_replies,
+            "state": current_state.value,
+            "progress": self.state_machine.get_state_progress(),
+            "answer_mismatch": True
+        }
     
     def _get_recent_context(self) -> str:
         
@@ -676,7 +759,6 @@ Here is a summary of your profile:
 Would you like to learn more about pain management strategies based on your profile?
         """.strip()
 
-
 def orchestrate_conversation(
     user_message: str, 
     conversation_state: Dict[str, Any], 
@@ -701,7 +783,6 @@ def orchestrate_conversation(
     
     return result["response"], updated_state, action
 
-
 def initialize_conversation_state() -> Dict[str, Any]:
     
     state_machine = reset_state_machine("pt")
@@ -712,7 +793,6 @@ def initialize_conversation_state() -> Dict[str, Any]:
         "messages": [],
         "timestamp_start": datetime.now().isoformat()
     }
-
 
 def process_user_message(
     user_message: str,
@@ -727,7 +807,6 @@ def process_user_message(
         updated_state["last_action"] = action
     
     return bot_response, updated_state
-
 
 if __name__ == "__main__":
     state = initialize_conversation_state()

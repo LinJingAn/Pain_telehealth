@@ -104,11 +104,9 @@ MESSAGES = {
     }
 }
 
-
 def get_message(key: str, language: str = "pt") -> str:
     lang_messages = MESSAGES.get(language, MESSAGES["pt"])
     return lang_messages.get(key, MESSAGES["en"].get(key, f"[Missing: {key}]"))
-
 
 def get_quick_reply_text(quick_reply_id: str, language: str = "pt") -> str:
     quick_replies = {
@@ -235,6 +233,5 @@ def get_quick_reply_text(quick_reply_id: str, language: str = "pt") -> str:
     
     lang_replies = quick_replies.get(language, quick_replies["pt"])
     return lang_replies.get(quick_reply_id, quick_reply_id)
-
 
 __all__ = ["MESSAGES", "get_message", "get_quick_reply_text"]

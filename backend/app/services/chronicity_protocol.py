@@ -7,14 +7,12 @@ from typing import Dict, Any, Optional, Tuple
 from enum import Enum
 from datetime import datetime, timedelta
 
-
 class ChronicityStatus(Enum):
     """Pain chronicity status"""
     CHRONIC = "chronic"
     NON_CHRONIC = "non_chronic"
     UNDEFINED = "undefined"
     ASSESSING = "assessing"
-
 
 class ChronicityProtocol:
     """
@@ -143,34 +141,26 @@ class ChronicityProtocol:
         current_q = self.assessment_data["current_question"]
         
         if current_q == 1:
-            # Process duration
             self.assessment_data["duration"] = self._parse_duration(answer)
             
-            # If less than 6 months, classify as non-chronic
             if self.assessment_data["duration"] < 6:
                 self.assessment_data["status"] = ChronicityStatus.NON_CHRONIC
                 return self.assessment_data["status"]
             
-            # Continue to question 2
             self.assessment_data["current_question"] = 2
         
         elif current_q == 2:
-            # Process interference
             self.assessment_data["interference"] = self._parse_interference(answer)
             
-            # If no significant interference, classify as non-chronic
             if not self.assessment_data["interference"]:
                 self.assessment_data["status"] = ChronicityStatus.NON_CHRONIC
                 return self.assessment_data["status"]
             
-            # Continue to question 3
             self.assessment_data["current_question"] = 3
         
         elif current_q == 3:
-            # Process systemic symptoms
             self.assessment_data["systemic_symptoms"] = self._parse_symptoms(answer)
             
-            # Make final determination
             if self.assessment_data["systemic_symptoms"]:
                 self.assessment_data["status"] = ChronicityStatus.CHRONIC
             else:
@@ -186,14 +176,12 @@ class ChronicityProtocol:
         
         answer_lower = answer.lower()
         
-        # Check for years
         if "year" in answer_lower or "ano" in answer_lower:
             if "several" in answer_lower or "vários" in answer_lower:
-                return 36  # 3+ years
+                return 36
             else:
-                return 12  # 1+ year
+                return 12
         
-        # Check for specific month ranges
         if "6-12" in answer or "more than 1" in answer_lower or "mais de 1" in answer_lower:
             return 12
         elif "3-6" in answer:
@@ -203,7 +191,6 @@ class ChronicityProtocol:
         elif "less" in answer_lower or "menos" in answer_lower:
             return 0.5
         
-        # Default to 6 months if uncertain
         return 6
     
     def _parse_interference(self, answer: str) -> bool:
@@ -214,18 +201,16 @@ class ChronicityProtocol:
         
         answer_lower = answer.lower()
         
-        # Check for significant interference
         if any(word in answer_lower for word in [
             "yes", "sim", "significantly", "significativamente",
             "muito", "very", "bastante", "quite"
         ]):
             return True
         
-        # Check for some interference
         if any(word in answer_lower for word in [
             "somewhat", "um pouco", "some", "algum"
         ]):
-            return True  # Consider "somewhat" as positive for chronic pain
+            return True
         
         return False
     
@@ -237,13 +222,11 @@ class ChronicityProtocol:
         
         answer_lower = answer.lower()
         
-        # Check for presence of symptoms
         if any(word in answer_lower for word in [
             "yes", "sim", "all", "todos", "some", "alguns"
         ]):
             return True
         
-        # Check for occasional symptoms (consider as positive)
         if "occasionally" in answer_lower or "ocasionalmente" in answer_lower:
             return True
         
@@ -304,6 +287,5 @@ class ChronicityProtocol:
             "status": ChronicityStatus.ASSESSING,
             "current_question": 1
         }
-
 
 __all__ = ["ChronicityProtocol", "ChronicityStatus"]

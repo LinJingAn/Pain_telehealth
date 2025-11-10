@@ -9,13 +9,11 @@ from app.core.config import settings
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 warnings.filterwarnings("ignore", message=".*pending deprecation.*")
 
-
 def get_embeddings() -> OpenAIEmbeddings:
     return OpenAIEmbeddings(
         model=settings.openai_embed_model,
         openai_api_key=settings.openai_api_key,
     )
-
 
 def get_llm() -> ChatOpenAI:
     return ChatOpenAI(
@@ -24,7 +22,6 @@ def get_llm() -> ChatOpenAI:
         max_tokens=settings.openai_max_tokens,
         openai_api_key=settings.openai_api_key,
     )
-
 
 def get_vector_store() -> PGVector:
     embeddings = get_embeddings()
@@ -38,7 +35,6 @@ def get_vector_store() -> PGVector:
     )
     return vector_store
 
-
 def query_clinical_knowledge(
     question: str,
     pain_type: Optional[str] = None,
@@ -51,7 +47,6 @@ def query_clinical_knowledge(
     except Exception as e:
         print(f"RAG query error: {e}")
         return []
-
 
 def generate_educational_response(
     question: str,
@@ -102,7 +97,6 @@ def generate_educational_response(
             else "I understand your concern. Can you tell me more details about your situation?"
         )
 
-
 def query_rag_system(
     question: str,
     pain_type: Optional[str] = None,
@@ -118,7 +112,6 @@ def query_rag_system(
         else "I understand your concern about the pain. Can you tell me more about how it's affecting you?"
     )
 
-
 def load_pdf_documents(pdf_paths: List[str]) -> List[Document]:
     from langchain_community.document_loaders import PyPDFLoader
 
@@ -131,7 +124,6 @@ def load_pdf_documents(pdf_paths: List[str]) -> List[Document]:
             print(f"Error loading {pdf_path}: {e}")
     return all_docs
 
-
 def chunk_documents(
     documents: List[Document], chunk_size: int = 500, chunk_overlap: int = 50
 ) -> List[Document]:
@@ -139,7 +131,6 @@ def chunk_documents(
         chunk_size=chunk_size, chunk_overlap=chunk_overlap, length_function=len
     )
     return splitter.split_documents(documents)
-
 
 def index_documents_to_vectorstore(documents: List[Document]) -> None:
     try:
@@ -154,7 +145,6 @@ def index_documents_to_vectorstore(documents: List[Document]) -> None:
         print(f"✅ Indexed {len(documents)} documents into vector store.")
     except Exception as e:
         print(f"Error indexing documents: {e}")
-
 
 if __name__ == "__main__":
     test_question = "Como aliviar dor nas costas?"

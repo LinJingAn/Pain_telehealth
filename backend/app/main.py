@@ -19,23 +19,12 @@ from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.assessment import router as assessment_router
 
-
-# ============================================================================
-# FastAPI Application
-# ============================================================================
-
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="AI-powered clinical chatbot for chronic pain self-management",
     debug=settings.debug,
 )
-
-
-# ============================================================================
-# HTTP Request Logging Middleware
-# ============================================================================
-
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
@@ -57,7 +46,6 @@ async def log_requests(request: Request, call_next):
             if body:
                 try:
                     body_json = json.loads(body)
-                    # Hide sensitive data
                     if "password" in body_json:
                         body_json["password"] = "***"
                     if "api_key" in body_json:
@@ -66,7 +54,6 @@ async def log_requests(request: Request, call_next):
                 except Exception:
                     print(f"Body: {body.decode()[:200]}...")
 
-            # Rebuild the request with a new receive stream (ASGI safe)
             async def receive():
                 return {"type": "http.request", "body": body, "more_body": False}
 
@@ -74,7 +61,6 @@ async def log_requests(request: Request, call_next):
         except Exception as e:
             print(f"⚠️ Failed to read request body: {e}")
 
-    # Proceed
     response = await call_next(request)
 
     duration = time.time() - start_time
@@ -87,12 +73,6 @@ async def log_requests(request: Request, call_next):
 
     return response
 
-
-# ============================================================================
-# CORS Middleware (handled by FastAPI)
-# ============================================================================
-
-# Allow only trusted frontend origins
 origins = [
     "https://pain-telehealth.vercel.app",
     "https://pain-telehealth-chat.duckdns.org",
@@ -100,29 +80,17 @@ origins = [
     "http://localhost:3001",
 ]
 
-# TEMPORARY: Allow all origins for debugging (REMOVE IN PRODUCTION!)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,  # Allow all origins temporarily
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-
-# ============================================================================
-# Routers
-# ============================================================================
-
 app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(assessment_router)
-
-
-# ============================================================================
-# Root Endpoint
-# ============================================================================
-
 
 @app.get("/")
 def root():
@@ -140,7 +108,6 @@ def root():
         },
     }
 
-
 @app.get("/health")
 def health():
     """Health check endpoint"""
@@ -149,12 +116,6 @@ def health():
         "service": settings.app_name,
         "version": settings.app_version,
     }
-
-
-# ============================================================================
-# Startup/Shutdown Events
-# ============================================================================
-
 
 @app.on_event("startup")
 async def startup_event():
@@ -167,23 +128,16 @@ async def startup_event():
     print(f"  Language: {settings.response_language}")
     print(f"{'='*60}\n")
 
-
 @app.on_event("shutdown")
 async def shutdown_event():
     """Application shutdown"""
     print(f"\n{settings.app_name} shutting down...\n")
-
-
-# ============================================================================
-# Run Application
-# ============================================================================
 
 if __name__ == "__main__":
     import uvicorn
     import sys
     from pathlib import Path
 
-    # Add parent directory to path so 'app' module can be found
     backend_dir = Path(__file__).parent.parent
     if str(backend_dir) not in sys.path:
         sys.path.insert(0, str(backend_dir))

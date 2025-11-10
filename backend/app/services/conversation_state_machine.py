@@ -2,7 +2,6 @@ from typing import Dict, Any, List, Optional
 from enum import Enum
 from datetime import datetime
 
-
 class ConversationState(Enum):
     GREETING = "greeting"
     SEQ1_CAUSE_SPREAD = "seq1_cause_spread"
@@ -13,7 +12,6 @@ class ConversationState(Enum):
     EDUCATION = "education"
     SAFETY_INTERRUPT = "safety_interrupt"
     COMPLETED = "completed"
-
 
 class DiagnosticSequence:
     
@@ -58,7 +56,6 @@ class DiagnosticSequence:
             if field not in collected:
                 return field
         return None
-
 
 class ConversationStateMachine:
     
@@ -205,13 +202,11 @@ class ConversationStateMachine:
         if max_indicator == 0:
             return "undetermined"
         
-        
         high_indicators = [k for k, v in indicators.items() if v >= max_indicator * 0.7]
         if len(high_indicators) > 1:
             return "mixed"
         
         return max(indicators, key=indicators.get)
-
 
 class QuickReplyGenerator:
     
@@ -375,16 +370,13 @@ class QuickReplyGenerator:
         
         return quick_replies.get(question_type, {}).get(language, [])
 
-
 _state_machine_instance = None
-
 
 def get_state_machine(language: str = "pt") -> ConversationStateMachine:
     global _state_machine_instance
     if _state_machine_instance is None:
         _state_machine_instance = ConversationStateMachine(language)
     return _state_machine_instance
-
 
 def reset_state_machine(language: str = "pt") -> ConversationStateMachine:
     global _state_machine_instance

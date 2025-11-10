@@ -2,9 +2,7 @@ import resend
 from typing import Optional
 from app.core.config import settings
 
-
 resend.api_key = settings.resend_api_key
-
 
 def send_otp_email(email: str, otp_code: str, language: str = "pt") -> bool:
     try:
@@ -15,12 +13,12 @@ def send_otp_email(email: str, otp_code: str, language: str = "pt") -> bool:
         <head>
             <meta charset="UTF-8">
             <style>
-                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color:
                 .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
-                .header {{ background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }}
-                .content {{ background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }}
-                .otp-code {{ font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #667eea; text-align: center; padding: 20px; background: white; border-radius: 8px; margin: 20px 0; }}
-                .footer {{ text-align: center; margin-top: 20px; font-size: 12px; color: #666; }}
+                .header {{ background: linear-gradient(135deg,
+                .content {{ background:
+                .otp-code {{ font-size: 32px; font-weight: bold; letter-spacing: 8px; color:
+                .footer {{ text-align: center; margin-top: 20px; font-size: 12px; color:
             </style>
         </head>
         <body>
@@ -59,7 +57,6 @@ def send_otp_email(email: str, otp_code: str, language: str = "pt") -> bool:
         print(f"❌ Failed to send OTP email to {email}: {e}")
         return False
 
-
 def send_welcome_email(email: str, language: str = "pt") -> bool:
     try:
         subject = "Welcome to Pain Telehealth! 🎉"
@@ -69,12 +66,12 @@ def send_welcome_email(email: str, language: str = "pt") -> bool:
         <head>
             <meta charset="UTF-8">
             <style>
-                body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+                body { font-family: Arial, sans-serif; line-height: 1.6; color:
                 .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-                .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
-                .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
+                .header { background: linear-gradient(135deg,
+                .content { background:
                 .feature { padding: 15px; margin: 10px 0; background: white; border-radius: 8px; }
-                .footer { text-align: center; margin-top: 20px; font-size: 12px; color: #666; }
+                .footer { text-align: center; margin-top: 20px; font-size: 12px; color:
             </style>
         </head>
         <body>
@@ -126,7 +123,6 @@ def send_welcome_email(email: str, language: str = "pt") -> bool:
     except Exception as e:
         print(f"❌ Failed to send welcome email to {email}: {e}")
         return False
-
 
 def send_custom_email(
     email: str, subject: str, html_content: str, from_email: Optional[str] = None

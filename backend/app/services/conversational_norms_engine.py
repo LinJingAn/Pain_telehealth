@@ -10,7 +10,6 @@ import re
 import random
 from datetime import datetime
 
-
 class ConversationRule(Enum):
     """Master conversation rules (R1-R23)"""
     R1_MEDICAL_AUTHORITY = "medical_authority"
@@ -36,7 +35,6 @@ class ConversationRule(Enum):
     R21_SIMPLIFIED_QUESTIONNAIRE = "simplified_questionnaire"
     R22_PCS_PROTOCOL = "pcs_protocol"
     R23_EMOTIONAL_REFLECTION = "emotional_reflection"
-
 
 class ConversationalNorm(Enum):
     """Conversational norms (CN-01 through CN-33)"""
@@ -74,7 +72,6 @@ class ConversationalNorm(Enum):
     CN32_CONTEXTUALIZE_PACING = "contextualize_pacing"
     CN33_PRE_CONSULTATION = "pre_consultation"
 
-
 class ConversationalNormsEngine:
     """
     Implements all conversational norms and rules for natural, empathetic dialogue
@@ -83,8 +80,8 @@ class ConversationalNormsEngine:
     def __init__(self, language: str = "pt"):
         self.language = language
         self.used_phrases: Set[str] = set()
-        self.phrase_history: List[str] = []  # Track last N phrases
-        self.phrase_variations: Dict[str, List[str]] = {}  # Cache variations
+        self.phrase_history: List[str] = []
+        self.phrase_variations: Dict[str, List[str]] = {}
         self.conversation_context: Dict[str, Any] = {}
         self.answered_questions: Set[str] = set()
         self.question_count = 0
@@ -95,7 +92,6 @@ class ConversationalNormsEngine:
     def _initialize_response_pools(self):
         """Initialize varied response templates"""
         
-        # Empathy variations (replacing "Thank you for sharing that")
         self.empathy_variations = {
             "en": {
                 "mild": [
@@ -147,7 +143,6 @@ class ConversationalNormsEngine:
             }
         }
         
-        # Medical authority responses (R1)
         self.medical_authority_responses = {
             "en": [
                 "That's a question only a doctor can answer after examining you.",
@@ -163,7 +158,6 @@ class ConversationalNormsEngine:
             ]
         }
         
-        # Strategic transition phrases (R6)
         self.transition_phrases = {
             "en": [
                 "Would you allow me to explore this with you? If I know more, I can help you and your doctor understand your pain better.",
@@ -261,43 +255,35 @@ class ConversationalNormsEngine:
         Apply all conversational norms to ensure natural, empathetic dialogue
         """
         
-        # CN-07: Absolutely avoid repeated phrases
+        if not response:
+            return ""
+        
         response_lower = response.lower().strip()
         
-        # Check for exact duplicates
         if response in self.used_phrases or response_lower in [p.lower() for p in self.used_phrases]:
             response = self._generate_variation(response)
         
-        # Check for similar patterns (e.g., all "Where exactly..." questions)
         for used in self.used_phrases:
             if self._are_too_similar(response, used):
                 response = self._generate_variation(response)
                 break
         
-        # Add to used phrases
         self.used_phrases.add(response)
-        if len(self.used_phrases) > 50:  # Keep set manageable
-            # Remove oldest entries
+        if len(self.used_phrases) > 50:
             self.used_phrases = set(list(self.used_phrases)[-40:])
         
-        # CN-02: Keep question/answer logic coherent
         response = self._ensure_logical_coherence(response, user_input)
         
-        # CN-14: Check understanding when ambiguity appears
         if self._is_ambiguous(user_input):
             response = self._add_clarification(response, user_input)
         
-        # CN-15: Do not ignore direct questions from the user
         if self._is_user_question(user_input):
             response = self._address_user_question(response, user_input)
         
-        # R2: Eliminate redundancy
         response = self._eliminate_redundancy(response)
         
-        # R14: Anti-flattery (remove empty praise)
         response = self._remove_flattery(response)
         
-        # CN-20: Avoid overloading (keep under 300 chars)
         if len(response) > 300:
             response = self._shorten_response(response)
         
@@ -329,10 +315,8 @@ class ConversationalNormsEngine:
         
         patterns = diagnosis_patterns.get(self.language, diagnosis_patterns["en"])
         
-        # Check for diagnosis request patterns
         text_lower = user_input.lower()
         
-        # More specific check for diagnosis requests
         diagnosis_indicators = [
             "tell me what",
             "what is this",
@@ -344,15 +328,12 @@ class ConversationalNormsEngine:
         
         for indicator in diagnosis_indicators:
             if re.search(indicator, text_lower):
-                # Apply R1: Medical Authority Rule
                 authority_response = random.choice(self.medical_authority_responses[self.language])
                 
-                # Apply R6: Strategic Transition
                 transition = random.choice(self.transition_phrases[self.language])
                 
                 return f"{authority_response}\n\n{transition}"
         
-        # Also check with original patterns
         for pattern in patterns:
             if re.search(pattern, text_lower, re.IGNORECASE):
                 authority_response = random.choice(self.medical_authority_responses[self.language])
@@ -366,26 +347,31 @@ class ConversationalNormsEngine:
         Detect and handle user refusals (CN-24, R12)
         """
         
+        if not user_input:
+            return False
+            
         refusal_patterns = {
-            "en": ["no", "stop", "don't", "not", "refuse", "tired", "enough"],
-            "pt": ["não", "pare", "basta", "recuso", "cansado", "chega"]
+            "en": ["stop", "don't want", "refuse", "quit", "exit", "end this"],
+            "pt": ["pare", "não quero", "recuso", "sair", "terminar"]
         }
         
         patterns = refusal_patterns.get(self.language, refusal_patterns["en"])
         input_lower = user_input.lower().strip()
         
-        # Remove punctuation for better matching
         input_clean = re.sub(r'[^\w\s]', '', input_lower)
         
-        # Direct refusal detection - check exact match first
-        if input_clean == "no" or input_lower == "no." or input_lower == "no":
+        if input_clean in ["no", "stop", "quit", "exit"]:
             return True
         
-        # Check for refusal words in longer sentences
-        if any(word == "no" for word in input_clean.split()):
-            # But not if it's part of explaining symptoms
-            if "no pain" not in input_lower and "no relief" not in input_lower:
-                return True
+        words = input_clean.split()
+        if len(words) == 1 and words[0] == "no":
+            return True
+            
+        for pattern in patterns:
+            if pattern in input_lower:
+                symptom_keywords = ["pain", "chest", "body", "physical", "doctor", "nothing wrong", "tightness", "heaviness"]
+                if not any(keyword in input_lower for keyword in symptom_keywords):
+                    return True
         
         return False
     
@@ -399,36 +385,29 @@ class ConversationalNormsEngine:
         Generate a response that follows all conversational norms
         """
         
-        # Check for diagnosis request first (R1)
         diagnosis_response = self.handle_diagnosis_request(user_input)
         if diagnosis_response:
             return diagnosis_response
         
-        # Check for user refusal (CN-24)
         if self.handle_user_refusal(user_input):
             if self.language == "pt":
                 return "Entendo. Como você prefere prosseguir?"
             else:
                 return "I understand. How would you prefer to proceed?"
         
-        # Select appropriate empathy level
         empathy = self._select_empathy_variation(severity)
         
-        # Build response without redundancy (R2)
         response_parts = []
         
-        # Add brief empathy only if needed
-        if self.turn_count > 0 and user_input.strip():  # Not on first turn
+        if self.turn_count > 0 and user_input.strip():
             response_parts.append(empathy)
         
-        # Add specific acknowledgment of what they said (CN-13)
         if "glute" in user_input.lower() or "glúteo" in user_input.lower():
             if self.language == "pt":
                 response_parts.append("Dor no glúteo ao levantar é uma pista importante.")
             else:
                 response_parts.append("Pain in the glute when standing up is an important clue.")
         
-        # Add next question if provided
         if next_field:
             question = self._generate_field_question(next_field)
             if question:
@@ -446,7 +425,6 @@ class ConversationalNormsEngine:
         available = [phrase for phrase in pool if phrase not in self.used_phrases]
         
         if not available:
-            # Reset if all used
             self.used_phrases.clear()
             available = pool
         
@@ -517,7 +495,6 @@ class ConversationalNormsEngine:
         Ensure user questions are addressed (CN-15)
         """
         
-        # If the response doesn't acknowledge the question, add acknowledgment
         if "?" in user_question and "I can" not in response:
             if self.language == "pt":
                 prefix = "Essa é uma boa pergunta. "
@@ -555,7 +532,6 @@ class ConversationalNormsEngine:
             text = text.replace(phrase, "").strip()
             text = text.replace(phrase.lower(), "").strip()
         
-        # Clean up extra punctuation
         text = re.sub(r'\.\s*\.', '.', text)
         text = re.sub(r'^[\s,\.]+', '', text)
         
@@ -585,7 +561,6 @@ class ConversationalNormsEngine:
         
         sentences = text.split('.')
         if len(sentences) > 2:
-            # Keep only the most important sentences
             return '. '.join(sentences[:2]) + '.'
         
         return text
@@ -595,12 +570,9 @@ class ConversationalNormsEngine:
         Generate a sophisticated variation of a phrase to avoid repetition (CN-06, CN-07)
         """
         
-        # Check if we have cached variations for similar phrases
         original_lower = original.lower()
         
-        # Try to find the type of response and generate appropriate variation
         if "where" in original_lower or "onde" in original_lower:
-            # Location question
             starters = self.variation_templates[self.language]["question_starters"]
             starter = self._get_unused_phrase(starters)
             if self.language == "en":
@@ -609,7 +581,6 @@ class ConversationalNormsEngine:
                 return f"{starter} a localização exata da sua dor?"
         
         elif "how long" in original_lower or "há quanto tempo" in original_lower:
-            # Duration question
             starters = self.variation_templates[self.language]["question_starters"]
             starter = self._get_unused_phrase(starters)
             if self.language == "en":
@@ -618,33 +589,26 @@ class ConversationalNormsEngine:
                 return f"{starter} a duração da sua dor?"
         
         elif "how" in original_lower or "como" in original_lower:
-            # Quality/description question
             starters = self.variation_templates[self.language]["question_starters"]
             starter = self._get_unused_phrase(starters)
-            parts = original.split("?")[0].split(" ")[-3:]  # Get last few words
+            parts = original.split("?")[0].split(" ")[-3:]
             return f"{starter} {' '.join(parts)}?"
         
-        # Default: restructure the sentence
         words = original.split()
         if len(words) > 3:
-            # Rearrange sentence structure
             if self.language == "en":
                 if words[0].lower() in ["can", "could", "would"]:
-                    # Skip modal and rephrase
                     core = " ".join(words[2:])
                     return f"Please {core}"
                 elif "tell me" in original_lower:
-                    # Replace "tell me" with alternatives
                     alternatives = ["share", "describe", "explain"]
                     replacement = self._get_unused_phrase(alternatives)
                     return original.replace("tell me", replacement)
             else:
-                # Portuguese variations
                 if words[0].lower() in ["pode", "poderia", "você"]:
                     core = " ".join(words[2:])
                     return f"Por favor, {core}"
         
-        # Last resort: add variation prefix
         prefixes = {
             "en": ["So, ", "Now, ", "Next, ", "Also, ", ""],
             "pt": ["Então, ", "Agora, ", "Em seguida, ", "Também, ", ""]
@@ -657,18 +621,15 @@ class ConversationalNormsEngine:
         Get an unused phrase from a list, or the least recently used one
         """
         
-        # Find phrases not in recent history
         available = [p for p in phrase_list if p not in self.phrase_history[-10:]]
         
         if not available:
-            # All used recently, pick the oldest used one
             available = phrase_list
-            self.phrase_history = []  # Reset history
+            self.phrase_history = []
         
         selected = random.choice(available)
         self.phrase_history.append(selected)
         
-        # Keep history manageable
         if len(self.phrase_history) > 20:
             self.phrase_history = self.phrase_history[-20:]
         
@@ -679,7 +640,6 @@ class ConversationalNormsEngine:
         Ensure response is logically coherent with user input (CN-02)
         """
         
-        # If user says "no", don't thank them
         if user_input.lower().strip() in ["no", "não"]:
             response = self._eliminate_redundancy(response)
             if self.language == "pt":
@@ -749,33 +709,27 @@ class ConversationalNormsEngine:
         Check if two texts are too similar (would feel repetitive)
         """
         
-        # Normalize texts
         t1_lower = text1.lower().strip()
         t2_lower = text2.lower().strip()
         
-        # Check for same beginning (first 5 words)
         t1_words = t1_lower.split()[:5]
         t2_words = t2_lower.split()[:5]
         
         if t1_words == t2_words:
             return True
         
-        # Check for same structure (e.g., "Can you tell me about X?")
         t1_template = re.sub(r'\b(pain|dor|location|onset|duration|quality)\b', 'X', t1_lower)
         t2_template = re.sub(r'\b(pain|dor|location|onset|duration|quality)\b', 'X', t2_lower)
         
         if t1_template == t2_template:
             return True
         
-        # Check Levenshtein similarity (if very similar)
         if len(t1_lower) > 10 and len(t2_lower) > 10:
-            # Simple character overlap check
             common = sum(1 for c1, c2 in zip(t1_lower, t2_lower) if c1 == c2)
             similarity = common / max(len(t1_lower), len(t2_lower))
-            if similarity > 0.8:  # 80% similar
+            if similarity > 0.8:
                 return True
         
         return False
-
 
 __all__ = ["ConversationalNormsEngine", "ConversationRule", "ConversationalNorm"]

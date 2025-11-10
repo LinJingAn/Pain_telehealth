@@ -16,18 +16,14 @@ from app.schemas import (
     QuickReply
 )
 
-
 router = APIRouter(prefix="/assessment", tags=["pain-assessment"])
-
 
 class StartAssessmentRequest(BaseModel):
     language: str = "pt"
 
-
 class AssessmentMessageRequest(BaseModel):
     message: str
     conversation_state: Optional[Dict[str, Any]] = None
-
 
 class AssessmentResponse(BaseModel):
     message: str
@@ -37,11 +33,9 @@ class AssessmentResponse(BaseModel):
     profile: Optional[Dict[str, Any]] = None
     alert_type: Optional[str] = None
 
-
 class TriageRequest(BaseModel):
     user_input: str
     language: str = "pt"
-
 
 class TriageResponse(BaseModel):
     dt_scores: Dict[str, float]
@@ -50,11 +44,9 @@ class TriageResponse(BaseModel):
     top_mechanism: str
     red_flags: List[str]
 
-
 class ProfileExportRequest(BaseModel):
     profile: Dict[str, Any]
-    format: str = "text"  # "text", "html", or "json"
-
+    format: str = "text"
 
 @router.post("/start", response_model=AssessmentStartResponse)
 def start_assessment(request: AssessmentStartRequest):
@@ -82,7 +74,6 @@ def start_assessment(request: AssessmentStartRequest):
         raise HTTPException(
             status_code=500, detail=f"Error starting assessment: {str(e)}"
         )
-
 
 @router.post("/message", response_model=AssessmentResponse)
 def process_assessment_message(request: AssessmentMessageRequest):
@@ -113,7 +104,6 @@ def process_assessment_message(request: AssessmentMessageRequest):
             status_code=500, detail=f"Error processing message: {str(e)}"
         )
 
-
 @router.post("/triage", response_model=TriageResponse)
 def quick_triage(request: TriageRequest):
     try:
@@ -134,7 +124,6 @@ def quick_triage(request: TriageRequest):
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error in triage: {str(e)}")
-
 
 @router.post("/profile/export")
 def export_profile(request: ProfileExportRequest):
@@ -166,7 +155,6 @@ def export_profile(request: ProfileExportRequest):
             status_code=500, detail=f"Error exporting profile: {str(e)}"
         )
 
-
 @router.get("/profile/{session_id}")
 def get_pain_profile(session_id: str):
     try:
@@ -179,7 +167,6 @@ def get_pain_profile(session_id: str):
         raise HTTPException(
             status_code=500, detail=f"Error getting profile: {str(e)}"
         )
-
 
 @router.get("/health")
 def health_check():

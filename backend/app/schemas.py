@@ -8,8 +8,6 @@ from typing import Dict, Any, List, Optional
 from datetime import datetime
 from enum import Enum
 
-
-# Enums
 class ConversationStateEnum(str, Enum):
     """Conversation states as per implementation document"""
     GREETING = "greeting"
@@ -22,34 +20,29 @@ class ConversationStateEnum(str, Enum):
     SAFETY_INTERRUPT = "safety_interrupt"
     COMPLETED = "completed"
 
-
 class MessageRole(str, Enum):
     """Message roles"""
     USER = "user"
     BOT = "bot"
-
 
 class SafetyEventType(str, Enum):
     """Safety event types"""
     RED_FLAG = "red_flag"
     DISTRESS = "distress"
 
-
 class UrgencyLevel(str, Enum):
     """Urgency levels for safety events"""
     HIGH = "high"
     MEDIUM = "medium"
 
-
 class DurationCategory(str, Enum):
     """Pain duration categories"""
-    LT_1W = "lt_1w"  # Less than 1 week
-    W_1_4 = "1_4w"    # 1-4 weeks
-    M_1_3 = "1_3m"    # 1-3 months
-    GT_3M = "gt_3m"   # Greater than 3 months
+    LT_1W = "lt_1w"
+    W_1_4 = "1_4w"
+    M_1_3 = "1_3m"
+    GT_3M = "gt_3m"
     EPISODIC = "episodic"
     UNKNOWN = "unknown"
-
 
 class Frequency(str, Enum):
     """Pain frequency"""
@@ -59,7 +52,6 @@ class Frequency(str, Enum):
     VARIABLE = "variable"
     UNKNOWN = "unknown"
 
-
 class PainDriverType(str, Enum):
     """Pain driver hypothesis types"""
     NOCICEPTIVE = "nociceptive"
@@ -68,20 +60,15 @@ class PainDriverType(str, Enum):
     MIXED = "mixed"
     UNDETERMINED = "undetermined"
 
-
-# Quick Reply Models
 class QuickReply(BaseModel):
     """Quick reply option"""
     id: str = Field(..., description="Unique identifier for the quick reply")
     text: str = Field(..., description="Display text for the quick reply")
 
-
-# Pain Profile Schema (as per document line 504-523)
 class ModulationData(BaseModel):
     """Modulation factors for pain"""
     stress_related: bool = Field(False, description="Whether stress affects pain")
     sleep_related: bool = Field(False, description="Whether sleep affects pain")
-
 
 class PainProfile(BaseModel):
     """Complete pain profile schema"""
@@ -97,8 +84,6 @@ class PainProfile(BaseModel):
     first_noticed_date: Optional[datetime] = Field(None, description="When pain first noticed")
     timestamp: datetime = Field(default_factory=datetime.now, description="Profile generation timestamp")
 
-
-# Message Logging Schema (as per document line 525-541)
 class Message(BaseModel):
     """Message logging schema"""
     conversation_id: str = Field(..., description="UUID for conversation")
@@ -111,8 +96,6 @@ class Message(BaseModel):
     collected_fields: Dict[str, Any] = Field(default_factory=dict, description="Data collected in this turn")
     timestamp: datetime = Field(default_factory=datetime.now, description="Message timestamp")
 
-
-# Safety Event Schema (as per document line 543-553)
 class SafetyEvent(BaseModel):
     """Safety event schema"""
     type: SafetyEventType = Field(..., description="Type of safety event")
@@ -121,8 +104,6 @@ class SafetyEvent(BaseModel):
     urgency: UrgencyLevel = Field(..., description="Urgency level")
     handled: bool = Field(False, description="Whether event was handled")
 
-
-# Complete Conversation State
 class ConversationData(BaseModel):
     """Complete conversation state data"""
     session_id: str = Field(..., description="Session identifier")
@@ -136,14 +117,11 @@ class ConversationData(BaseModel):
     timestamp_end: Optional[datetime] = None
     assessment_complete: bool = Field(False)
 
-
-# Request/Response Models for API
 class ChatRequest(BaseModel):
     """Chat API request"""
     session_id: str
     message: str
     language: str = Field("pt", description="Language code (pt/en)")
-
 
 class ChatResponse(BaseModel):
     """Chat API response"""
@@ -155,12 +133,10 @@ class ChatResponse(BaseModel):
     pain_profile: Optional[PainProfile] = None
     assessment_complete: bool = Field(False)
 
-
 class AssessmentStartRequest(BaseModel):
     """Start assessment request"""
     language: str = Field("pt", description="Language code (pt/en)")
     session_id: Optional[str] = None
-
 
 class AssessmentStartResponse(BaseModel):
     """Start assessment response"""
@@ -169,8 +145,6 @@ class AssessmentStartResponse(BaseModel):
     quick_replies: List[QuickReply]
     current_state: ConversationStateEnum
 
-
-# Export all models
 __all__ = [
     "ConversationStateEnum",
     "MessageRole", 

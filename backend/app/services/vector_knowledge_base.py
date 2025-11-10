@@ -11,7 +11,6 @@ import asyncpg
 from openai import OpenAI
 from app.core.config import settings
 
-
 class VectorKnowledgeBase:
     """
     Manages vector database for pain management knowledge retrieval
@@ -34,11 +33,9 @@ class VectorKnowledgeBase:
         
         self.pool = await asyncpg.create_pool(**self.db_config)
         
-        # Create pgvector extension if not exists
         async with self.pool.acquire() as conn:
             await conn.execute('CREATE EXTENSION IF NOT EXISTS vector')
             
-            # Create knowledge base tables
             await conn.execute('''
                 CREATE TABLE IF NOT EXISTS pain_knowledge (
                     id SERIAL PRIMARY KEY,
@@ -53,14 +50,12 @@ class VectorKnowledgeBase:
                 )
             ''')
             
-            # Create index for vector similarity search
             await conn.execute('''
                 CREATE INDEX IF NOT EXISTS pain_knowledge_embedding_idx 
                 ON pain_knowledge USING ivfflat (embedding vector_cosine_ops)
                 WITH (lists = 100)
             ''')
             
-            # Create pain profiles table for storing patient profiles
             await conn.execute('''
                 CREATE TABLE IF NOT EXISTS patient_profiles (
                     id SERIAL PRIMARY KEY,
@@ -73,7 +68,6 @@ class VectorKnowledgeBase:
                 )
             ''')
             
-            # Create similar cases table
             await conn.execute('''
                 CREATE TABLE IF NOT EXISTS similar_cases (
                     id SERIAL PRIMARY KEY,
@@ -97,7 +91,7 @@ class VectorKnowledgeBase:
             return response.data[0].embedding
         except Exception as e:
             print(f"Error generating embedding: {str(e)}")
-            return [0.0] * 1536  # Return zero vector as fallback
+            return [0.0] * 1536
     
     async def search_knowledge(
         self,
@@ -117,12 +111,10 @@ class VectorKnowledgeBase:
             List of relevant knowledge items with similarity scores
         """
         
-        # Generate embedding for query
         query_embedding = self.generate_embedding(query)
         query_embedding_str = str(query_embedding)
         
         async with self.pool.acquire() as conn:
-            # Build query with optional category filter
             if category:
                 results = await conn.fetch('''
                     SELECT 
@@ -171,7 +163,6 @@ class VectorKnowledgeBase:
             List of similar cases with successful treatments
         """
         
-        # Create profile summary for embedding
         profile_summary = self._create_profile_summary(pain_profile)
         profile_embedding = self.generate_embedding(profile_summary)
         profile_embedding_str = str(profile_embedding)
@@ -212,7 +203,6 @@ class VectorKnowledgeBase:
             Structured treatment recommendations with evidence
         """
         
-        # Build search queries for different aspects
         queries = {
             "mechanism_treatment": f"treatment for {mechanism} pain management strategies",
             "severity_management": f"managing {severity_indicators.get('sensitization', '')} sensitization {severity_indicators.get('chronicity', '')} pain",
@@ -250,7 +240,6 @@ class VectorKnowledgeBase:
             profile_data: Complete patient profile data
         """
         
-        # Create profile summary for embedding
         profile_summary = self._create_profile_summary(profile_data)
         profile_embedding = self.generate_embedding(profile_summary)
         
@@ -279,7 +268,6 @@ class VectorKnowledgeBase:
         
         summary_parts = []
         
-        # Add basic pain pattern
         if raw_data.get("location"):
             summary_parts.append(f"Pain location: {raw_data['location']}")
         if raw_data.get("duration"):
@@ -290,17 +278,14 @@ class VectorKnowledgeBase:
             qualities = raw_data['quality'] if isinstance(raw_data['quality'], list) else [raw_data['quality']]
             summary_parts.append(f"Quality: {', '.join(qualities)}")
         
-        # Add mechanism info
         if mechanism.get("primary"):
             summary_parts.append(f"Pain mechanism: {mechanism['primary']}")
         
-        # Add severity info
         if severity.get("sensitization"):
             summary_parts.append(f"Sensitization level: {severity['sensitization']}")
         if severity.get("chronicity"):
             summary_parts.append(f"Chronicity: {severity['chronicity']}")
         
-        # Add modulating factors
         if raw_data.get("stress_impact"):
             summary_parts.append("Stress worsens pain")
         if raw_data.get("sleep_impact"):
@@ -315,7 +300,6 @@ class VectorKnowledgeBase:
         """
         
         knowledge_items = [
-            # Neuropathic pain management
             {
                 "category": "treatment",
                 "subcategory": "neuropathic",
@@ -331,7 +315,6 @@ class VectorKnowledgeBase:
                 "metadata": {"evidence_level": "moderate", "source": "Clinical Practice"}
             },
             
-            # Nociplastic pain management
             {
                 "category": "treatment",
                 "subcategory": "nociplastic",
@@ -347,7 +330,6 @@ class VectorKnowledgeBase:
                 "metadata": {"evidence_level": "high", "source": "Sleep Medicine Reviews"}
             },
             
-            # Self-management strategies
             {
                 "category": "self_management",
                 "subcategory": "pacing",
@@ -363,7 +345,6 @@ class VectorKnowledgeBase:
                 "metadata": {"evidence_level": "high", "source": "Pain Psychology Research"}
             },
             
-            # Movement and exercise
             {
                 "category": "exercise",
                 "subcategory": "graded_exposure",
@@ -382,11 +363,9 @@ class VectorKnowledgeBase:
         
         async with self.pool.acquire() as conn:
             for item in knowledge_items:
-                # Generate embedding for the content
                 full_text = f"{item['title']}. {item['content']}"
                 embedding = self.generate_embedding(full_text)
                 
-                # Insert into database - convert embedding to string format
                 await conn.execute('''
                     INSERT INTO pain_knowledge (category, subcategory, title, content, metadata, embedding)
                     VALUES ($1, $2, $3, $4, $5, $6::vector)
@@ -398,8 +377,6 @@ class VectorKnowledgeBase:
         if self.pool:
             await self.pool.close()
 
-
-# Singleton instance
 _knowledge_base = None
 
 async def get_knowledge_base() -> VectorKnowledgeBase:
@@ -409,6 +386,5 @@ async def get_knowledge_base() -> VectorKnowledgeBase:
         _knowledge_base = VectorKnowledgeBase()
         await _knowledge_base.initialize()
     return _knowledge_base
-
 
 __all__ = ["VectorKnowledgeBase", "get_knowledge_base"]

@@ -15,7 +15,6 @@ try:
 except ImportError:
     HAS_PYMUPDF = False
 
-
 def extract_pdf_pages(pdf_file) -> List[Tuple[int, str]]:
     pages = []
 
@@ -58,7 +57,6 @@ def extract_pdf_pages(pdf_file) -> List[Tuple[int, str]]:
         "Install PyMuPDF: pip install pymupdf  OR  "
         "Install PyPDF2: pip install PyPDF2"
     )
-
 
 def extract_pdf_text(pdf_file) -> str:
     pages = extract_pdf_pages(pdf_file)

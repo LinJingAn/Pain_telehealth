@@ -2,7 +2,6 @@ from pydantic_settings import BaseSettings
 from pydantic import field_validator
 from typing import Union
 
-
 class Settings(BaseSettings):
     app_name: str = "Pain Telehealth API"
     app_version: str = "2.0.0"
@@ -58,6 +57,5 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = False
-
 
 settings = Settings()

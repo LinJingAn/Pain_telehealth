@@ -6,7 +6,6 @@ from app.services.conversation_state_machine import (
 )
 from app.services.ai_conversation_engine import AIConversationEngine
 
-
 class ResponseFramework:
 
     def __init__(self, language: str = "pt"):
@@ -25,14 +24,12 @@ class ResponseFramework:
         Generate a complete response using AI following the 3-step framework
         Returns: (response_text, quick_replies)
         """
-        # Add user input to conversation history
         if user_input:
             self.conversation_history.append({
                 "role": "user",
                 "content": user_input
             })
         
-        # Generate AI response with quick replies
         response_text, quick_replies = self.ai_engine.generate_response(
             user_message=user_input,
             current_state=state,
@@ -41,13 +38,11 @@ class ResponseFramework:
             next_field=next_field
         )
         
-        # Add bot response to history
         self.conversation_history.append({
             "role": "assistant",
             "content": response_text
         })
         
-        # Keep conversation history manageable
         if len(self.conversation_history) > 20:
             self.conversation_history = self.conversation_history[-20:]
         
@@ -61,12 +56,10 @@ class ResponseFramework:
         """Reset the Other... selection counter for a field"""
         self.ai_engine.reset_other_count(field)
     
-    # Legacy methods kept for compatibility but now use AI
     def _generate_empathy(self, state: ConversationState, user_input: str, collected_data: Dict[str, Any]) -> str:
         """Generate empathetic validation based on user input"""
         templates = self.empathy_templates[self.language]
         
-        # Detect pain severity/impact from user input
         severe_keywords = {
             "pt": ["muito", "terrível", "insuportável", "não aguento", "demais"],
             "en": ["very", "terrible", "unbearable", "can't stand", "too much"]
@@ -91,7 +84,6 @@ class ResponseFramework:
         """Generate educational insight or context"""
         templates = self.insight_templates[self.language]
         
-        # Provide insights based on what we're asking about next
         insights_map = {
             "spread_pattern": templates.get("spread"),
             "quality": templates.get("quality"),
@@ -132,7 +124,6 @@ class ResponseFramework:
         """Add motivational phrase at appropriate points"""
         motivational = self.motivational_phrases[self.language]
         
-        # Count how many fields have been collected
         total_collected = sum(len(seq_data.get("collected_data", {})) 
                              for seq_data in collected_data.values() 
                              if isinstance(seq_data, dict))
@@ -236,7 +227,6 @@ class ResponseFramework:
             }
         }
 
-
 class SafetyResponseGenerator:
     """Generates AI-powered safety responses for red flags and crisis situations"""
     
@@ -251,7 +241,6 @@ class SafetyResponseGenerator:
         event_type = safety_event.get("type", "red_flag")
         trigger = safety_event.get("trigger", "")
         
-        # Use AI to generate contextual safety response
         response, quick_replies = ai_engine.generate_safety_response(
             safety_type=event_type,
             trigger=trigger
@@ -259,6 +248,4 @@ class SafetyResponseGenerator:
         
         return response, quick_replies
 
-
-# Export main functions
 __all__ = ["ResponseFramework", "SafetyResponseGenerator"]

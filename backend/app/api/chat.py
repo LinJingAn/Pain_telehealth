@@ -18,20 +18,16 @@ from app.schemas import (
     ConversationStateEnum
 )
 
-
 router = APIRouter(prefix="/chat", tags=["chat"])
-
 
 class QuickReply(BaseModel):
     id: str
     text: str
 
-
 class ChatRequest(BaseModel):
     session_id: int
     message: str
     language: Optional[str] = "pt"
-
 
 class ChatResponse(BaseModel):
     session_id: int
@@ -39,7 +35,6 @@ class ChatResponse(BaseModel):
     bot_response: str
     conversation_state: Dict[str, Any]
     quick_replies: Optional[List[QuickReply]] = None
-
 
 @router.post("/message", response_model=ChatResponse)
 def send_message(request: ChatRequest):
@@ -97,7 +92,6 @@ def send_message(request: ChatRequest):
             status_code=500, detail=f"Failed to process message: {str(e)}"
         )
 
-
 @router.get("/history/{session_id}")
 def get_chat_history(session_id: int, limit: int = 50):
     try:
@@ -108,7 +102,6 @@ def get_chat_history(session_id: int, limit: int = 50):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to get history: {str(e)}")
 
-
 @router.get("/state/{session_id}")
 def get_session_state(session_id: int):
     try:
@@ -118,7 +111,6 @@ def get_session_state(session_id: int):
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to get state: {str(e)}")
-
 
 @router.get("/health")
 def chat_health_check():

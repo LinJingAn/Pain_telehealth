@@ -4,13 +4,11 @@ from openai import OpenAI
 from openai import APIConnectionError, RateLimitError, APITimeoutError, APIError
 from app.core.config import settings
 
-
 def get_openai_client() -> OpenAI:
     if not settings.openai_api_key:
         raise ValueError("OpenAI API key not configured. Set OPENAI_API_KEY in .env")
 
     return OpenAI(api_key=settings.openai_api_key, timeout=60.0)
-
 
 def embed_text(text: str, model: str = None) -> List[float]:
     if not text or not text.strip():
@@ -22,7 +20,6 @@ def embed_text(text: str, model: str = None) -> List[float]:
     response = client.embeddings.create(input=text, model=model)
 
     return response.data[0].embedding
-
 
 def embed_texts(
     texts: List[str],
@@ -74,7 +71,6 @@ def embed_texts(
 
     return all_embeddings
 
-
 def get_embedding_dimension(model: str = None) -> int:
     model = model or settings.openai_embed_model
 
@@ -85,7 +81,6 @@ def get_embedding_dimension(model: str = None) -> int:
     }
 
     return dimensions.get(model, 1536)
-
 
 def cosine_similarity(vec1: List[float], vec2: List[float]) -> float:
     if len(vec1) != len(vec2):
